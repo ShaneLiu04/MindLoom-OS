@@ -1,6 +1,6 @@
-# AutOS capability SDK · API 1
+# AutOS capability SDK · API 1 and 2
 
-A capability is a declarative `.autos.json` file. The runtime owns input selection, parsing, rendering, review and withdrawal. The file cannot supply JavaScript, HTML, shell commands, paths, network endpoints, credentials or a background process. This is a small data transformation API, not a sandbox for arbitrary code.
+A capability is a declarative `.autos.json` file. The runtime owns input selection, parsing, rendering, review and withdrawal. The file cannot supply JavaScript, HTML, shell commands, paths, network endpoints, credentials or a background process. This is a small data transformation API, not a sandbox for arbitrary code. API 1 remains supported; API 2 adds explicit permissions, an explicit no-side-effect boundary, grouped summaries, value ordering and provider metadata.
 
 ## Build your first capability
 
@@ -22,9 +22,23 @@ The local CLI reads the explicit example input, prints a structured result and d
 
 ## Contract
 
-All keys are required. Unknown keys and unknown API versions are rejected. A workspace supports up to 24 capabilities. Import UTF-8 JSON of at most 16 KiB. IDs and commands must be unique in that workspace.
+All keys are required unless marked optional. Unknown keys and unknown API versions are rejected. A workspace supports up to 24 capabilities. Import UTF-8 JSON of at most 16 KiB. IDs and commands must be unique in that workspace.
 
-- `api`: `1`. `id`: lowercase dotted names such as `team.release-check`. `version`: three numeric components. `title` and `command`: short plain text. The reserved `运行能力：` or `run extension:` prefix prevents ambiguity with system actions.
+- `api`: `1` or `2`. `id`: lowercase dotted names such as `team.release-check`. `version`: three numeric components. `title` and `command`: short plain text. The reserved `运行能力：` or `run extension:` prefix prevents ambiguity with system actions.
+
+### API 2 additions
+
+API 2 keeps the same bounded inputs (`csv`, `tsv`, `lines`, `speech`) and views (`bars`, `table`, `list`) and replaces the singular `permission` field with explicit boundary declarations:
+
+- `permissions`: exactly `["snapshot.read"]`. Any other permission, duplicate or missing list is rejected.
+- `sideEffect`: exactly `"none"`. API 2 is a read-only declaration; write side effects are not part of this API.
+- `group` (optional, `csv`/`tsv` only, required for `view: "summary"`): `{ "by": ["项目"], "aggregate": "count" | "sum" | "avg" | "min" | "max" }`. `by` must be a unique subset of `labels`. The result reports matched rows, group count, first matching line numbers and the aggregate value.
+- `order` (optional, `csv`/`tsv` only): `"file"`, `"value-asc"` or `"value-desc"`. Summary views default to `"value-desc"`; other table views default to file order.
+- Runtime metadata: state and results include `provider: "builtin.declarative"`, `api`, `permissions`, `sideEffect: "none"`, `cancelable: true` and `undo: ["revoke", "uninstall"]`. The UI shows these fields before install and before granting a file version.
+- [Grouped summary example](examples/quality-groups.autos.json): filter low hit-rate rows and count them by project. [Sorted table example](examples/quality-sorted.autos.json): filter low hit-rate rows and sort by value.
+- CLI: `node agentic-os/scripts/sdk.mjs validate sdk/examples/quality-groups.autos.json` then `node agentic-os/scripts/sdk.mjs run sdk/examples/quality-groups.autos.json sdk/examples/metrics.csv`.
+
+### API 1 compatibility
 - `permission`: `snapshot.read` only. `trigger`: `manual` or `change-notice`. A notice asks for a new grant on Home; it never grants access or runs a changed file.
 - `input: "csv"` or `"tsv"`: one header row, up to four label columns in `labels`, a numeric `filter` with `column`, `operator` (`lt`, `gt`, `eq`) and `value`. Set `unit` for display only. `view` is `bars` or `table`. The [quality check](../agentic-os/public/quality.autos.json) matches values below 75. Values must be plain decimal numerals and use JavaScript number precision. No formula evaluation or multiline cells. Bar lengths show absolute magnitudes; values retain their signs.
 - `input: "lines"`: Markdown or plain text, including flat CSV/TSV as raw lines. `input: "speech"`: time-aligned utterances from the existing local ASR index. Both use `filter.contains`, `view: "list"`, `labels: []`, `unit: ""`. [Interview example](examples/interview.autos.json) matches a place name in speech, not file names or adjacent subtitle files. For CLI testing supply a JSON array with `origin: "speech"`, numeric `start`, `end` and string `text`. No model weights or raw media are handed to the package.
@@ -34,4 +48,4 @@ All keys are required. Unknown keys and unknown API versions are rejected. A wor
 
 [Evaluator](../agentic-os/server/extension-kit.js) · [Workspace grants](../agentic-os/server/extensions.js) · [Renderer](../agentic-os/public/extension-view.js) · [Contract tests](../agentic-os/tests/extensions.test.js)
 
-`node --test agentic-os/tests/extensions.test.js agentic-os/tests/media.test.js` exercises compatibility, changing sources, replacement of stale previews, grant isolation, board capacity rollback and speech timing. `python scripts/demos/21-22-native.py --check` exercises two real Electron launches on Windows, using an isolated profile and a synthetic CSV.
+`node --test agentic-os/tests/extensions.test.js agentic-os/tests/media.test.js` exercises API 1/2 compatibility, permission and side-effect rejection, grouped summaries, ordering, changing sources, replacement of stale previews, grant isolation, board capacity rollback and speech timing. `python scripts/demos/25-capabilities.py --check` exercises API 2 import, grant, summary preview, pin and revocation cascade in a real browser. `python scripts/demos/21-22-native.py --check` exercises two real Electron launches on Windows, using an isolated profile and a synthetic CSV.

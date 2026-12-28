@@ -7,6 +7,15 @@ import tempfile
 
 from PIL import Image, ImageDraw, ImageFont
 
+POINTER = [(0, 0), (1, 23), (7, 17), (12, 27), (17, 24), (12, 15), (21, 15)]
+
+
+def draw_pointer(draw, x, y, pressed=False):
+    if pressed:
+        draw.ellipse((x-19, y-19, x+19, y+19), outline="#12ceb1", width=4)
+    draw.polygon([(x+dx, y+dy) for dx, dy in POINTER],
+                 fill="white", outline="#081a30", width=2)
+
 
 class Recording:
     def __init__(self, root, episode):
@@ -19,6 +28,25 @@ class Recording:
         self.times = []
         self.caption = ""
 
+    def _footer(self, draw, caption):
+        draw.text((28, 692), f"AutOS   /   {self.episode}", anchor="lm",
+                  font=self.label, fill="#78efdb")
+        draw.line((177, 681, 177, 705), fill="#42647c", width=2)
+        assert draw.textlength(caption, font=self.font) < 1050
+        draw.text((202, 692), caption, anchor="lm", font=self.font, fill="white")
+
+    def add_frame(self, image, caption, ms, box=None, background="#0c2034"):
+        shot = image if image.mode == "RGB" else image.convert("RGB")
+        assert shot.width <= 1280 and shot.height <= 666
+        frame = Image.new("RGB", (1280, 720), background)
+        x, y = box if box is not None else ((1280 - shot.width) // 2, (666 - shot.height) // 2)
+        frame.paste(shot, (x, y))
+        self._footer(ImageDraw.Draw(frame), caption)
+        path = self.root / f"capture-{len(self.frames)}.png"
+        frame.save(path, compress_level=1)
+        self.frames.append(path)
+        self.times.append(ms)
+
     def attach(self, page):
         self.page = page
         self.pointer = (1020, 530)
@@ -30,17 +58,8 @@ class Recording:
             assert shot.size == (1280, 666)
             frame.paste(shot)
         draw = ImageDraw.Draw(frame)
-        x, y = self.pointer
-        if pressed:
-            draw.ellipse((x-19, y-19, x+19, y+19), outline="#12ceb1", width=4)
-        points = [(x+dx, y+dy) for dx, dy in
-                  [(0, 0), (1, 23), (7, 17), (12, 27), (17, 24), (12, 15), (21, 15)]]
-        draw.polygon(points, fill="white", outline="#081a30", width=2)
-        draw.text((28, 692), f"AutOS   /   {self.episode}", anchor="lm",
-                  font=self.label, fill="#78efdb")
-        draw.line((177, 681, 177, 705), fill="#42647c", width=2)
-        assert draw.textlength(self.caption, font=self.font) < 1050
-        draw.text((202, 692), self.caption, anchor="lm", font=self.font, fill="white")
+        draw_pointer(draw, *self.pointer, pressed=pressed)
+        self._footer(draw, self.caption)
         if preview:
             frame.save(Path(tempfile.gettempdir()) / f"autos-{self.episode.lower()}-{preview}.png")
         # Keep RGB frames off the heap while local inference workers are active.
@@ -83,7 +102,8 @@ class Recording:
         assert field.input_value() == text
         field.press("Enter")
 
-    def save(self, destination):
+    def save(self, destination, limit=1600 * 1024):
+        destination = Path(destination)
         output = self.root / destination.name
         assert 14000 <= sum(self.times) <= 23000, sum(self.times)
         # One palette prevents static UI colors from shimmering between shots.
@@ -91,7 +111,7 @@ class Recording:
         for i, path in enumerate(self.frames):
             with Image.open(path) as frame:
                 samples.paste(frame.resize((320, 180), Image.Resampling.NEAREST), (0, i*180))
-        for colors in (256, 160, 96):
+        for colors in (256, 160, 96, 64):
             palette = samples.quantize(colors)
             frames, delays = [], []
             previous = None
@@ -107,7 +127,7 @@ class Recording:
                     previous = pixels
             frames[0].save(output, save_all=True, append_images=frames[1:],
                            duration=delays, loop=0, optimize=True)
-            if output.stat().st_size < 5 * 1024 * 1024:
+            if output.stat().st_size < limit or colors == 64:
                 break
         with Image.open(output) as movie:
             assert movie.size == (1280, 720)
@@ -120,6 +140,7 @@ class Recording:
             assert duration == sum(self.times)
             print(destination.name, movie.n_frames, "frames", duration, "ms",
                   output.stat().st_size, "bytes", flush=True)
+        destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(output, destination)
         self.frames.clear()
         self.times.clear()

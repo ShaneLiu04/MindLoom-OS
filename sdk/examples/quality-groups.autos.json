@@ -1,0 +1,17 @@
+{
+  "api": 2,
+  "id": "example.quality-groups",
+  "version": "2.0.0",
+  "title": "低命中率项目汇总",
+  "command": "汇总低命中率项目",
+  "permissions": ["snapshot.read"],
+  "sideEffect": "none",
+  "input": "csv",
+  "labels": ["项目", "日期"],
+  "filter": {"column": "首条命中率(%)", "operator": "lt", "value": 80},
+  "group": {"by": ["项目"], "aggregate": "count"},
+  "order": "value-desc",
+  "unit": "条",
+  "view": "summary",
+  "trigger": "manual"
+}

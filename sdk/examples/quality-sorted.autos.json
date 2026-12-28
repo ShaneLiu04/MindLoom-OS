@@ -1,0 +1,16 @@
+{
+  "api": 2,
+  "id": "example.quality-sorted",
+  "version": "2.0.0",
+  "title": "低命中率明细排序",
+  "command": "排序低命中率明细",
+  "permissions": ["snapshot.read"],
+  "sideEffect": "none",
+  "input": "csv",
+  "labels": ["项目", "日期"],
+  "filter": {"column": "首条命中率(%)", "operator": "lt", "value": 80},
+  "order": "value-asc",
+  "unit": "%",
+  "view": "table",
+  "trigger": "manual"
+}
