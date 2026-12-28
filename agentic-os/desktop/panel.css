@@ -18,6 +18,10 @@ form button {background:#195fda;color:white;border-radius:10px;padding:10px 20px
 form button:hover {background:#104ebd;color:white}
 #mic {background:#e5f3f0;color:#12645d;touch-action:none;user-select:none}
 #mic[aria-pressed=true] {background:linear-gradient(90deg,#09705f var(--volume,0%),#ac4214 var(--volume,0%));color:white}
+#duplex {background:#e8eeff;color:#244c9c;touch-action:none;user-select:none}
+#duplex[aria-pressed=true] {background:#ffd9c7;color:#7a2a05}
+#tts {background:#eef2f8;color:#3b5578;touch-action:none;user-select:none}
+#tts[aria-pressed=true] {background:#d9f2e9;color:#075c4d}
 #voice-status {position:absolute;right:28px;top:52px;background:#f3f7fc;color:#174477;font-size:13px;pointer-events:none;max-width:780px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 nav {height:66px;white-space:nowrap;gap:8px}
 #pick,#forget,#pair,#selection {font-size:14px;color:#1c57ab}
@@ -37,7 +41,7 @@ dialog footer {display:flex;align-items:center;gap:12px;margin-top:18px}
 section {align-items:stretch;height:280px;gap:20px}
 aside {width:227px}
 aside img {display:block;width:100%;height:100%;object-fit:contain;background:#102435;border-radius:14px}
-#picture {color:#09705f;font-size:14px}
+#picture,#region {color:#09705f;font-size:14px}
 aside button {text-align:left;width:100%;background:white;padding:15px 12px;border:1px solid #d8e2ef;border-radius:12px;margin-bottom:10px}
 aside kbd {float:right;font-size:12px}
 aside .active {background:#e3edff;border-color:#8ab6fb;color:#124caa}
@@ -51,6 +55,8 @@ aside .active {background:#e3edff;border-color:#8ab6fb;color:#124caa}
 #metrics summary {overflow-wrap:anywhere}
 #metrics details div {padding:7px 12px;font-size:14px;background:#f0f6ff;white-space:pre-wrap}
 #detail button {margin-left:8px;color:#124caa;background:#e3edff;border-radius:6px;font-size:13px}
+#next-actions {display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:8px;vertical-align:middle}
+#next-actions button {margin-left:0}
 em,label {font:600 14px "Segoe UI";letter-spacing:1px;color:#2365cc;margin-right:7px}
 p {margin:7px 6px;line-height:1.75}
 article {flex:1;min-width:0;display:flex;flex-direction:column;background:white;border:1px solid #dae4f2;border-radius:16px;padding:19px 23px}

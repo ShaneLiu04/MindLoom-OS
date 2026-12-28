@@ -54,7 +54,7 @@ const find={
   selection:{label:'查找关键词',command:'查找 ',prompt:true},
   match(text,continuation) {
     const query=continuation?text.replace(/^(?:改查|search instead for\s+)/i,'查找 '):text;
-    return /^(?:查找|搜索|检索|find\s+|search\s+)\s*(\S.*)$/i.exec(query)?.[1];
+    return /^(?:(?:查找|搜索|检索)\s*|(?:find|search)\s+)(\S.*)$/i.exec(query)?.[1];
   },
   execute({text},query) {
     const term=query.toLowerCase();
@@ -63,6 +63,26 @@ const find={
   }
 };
 
+const spokenDigits={零:0,〇:0,一:1,二:2,两:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9};
+const spokenUnits={十:10,百:100,千:1000,万:10000};
+function spokenNumber(raw) {
+  const text=String(raw||'').trim().replace(/,/g,'');
+  if (/^\d{1,9}$/.test(text)) return Number(text);
+  if (!/^[零〇一二两三四五六七八九十百千万]+$/.test(text)) return null;
+  let total=0, section=0, digit=0;
+  for (const ch of text) {
+    if (ch in spokenDigits) digit=spokenDigits[ch];
+    else if (ch==='万') { section=(section+digit)*10000; total+=section; section=0; digit=0; }
+    else {
+      const unit=spokenUnits[ch];
+      if (!digit && unit===10) digit=1;
+      section+=digit*unit;
+      digit=0;
+    }
+  }
+  const value=total+section+digit;
+  return Number.isSafeInteger(value)&&value>0&&value<=999999999?value:null;
+}
 const amount=value=>value.toLocaleString('en-US');
 const budget={
   id:'budget.check',level:'L3',key:3,label:'分析预算',command:'分析预算，上限 3000 元',route:'分析预算上限3000',
@@ -71,11 +91,18 @@ const budget={
     catch { return false; }
   },
   match(text,continuation) {
+    const numbers='[0-9零〇一二两三四五六七八九十百千万,]{1,15}';
+    const unit='(?:元|块|dollars?)?';
+    const clean=text.trim()
+      .replace(/^(?:please[,，]?\s*|请(?:帮我)?\s*)/i,'')
+      .replace(/[.!！,，]?\s*(?:please|谢谢)[.!！]?$/i,'')
+      .trim();
     if (continuation) {
-      const correction=/^(?:改成|改为|上限改为|actually[,，]?|make that)\s*(\d{1,9})\s*元?$/i.exec(text);
-      if (correction) return correction[1];
+      const correction=new RegExp(`^(?:改成|改为|上限改为|actually[,，]?|make that)\\s*[¥$]?\\s*(${numbers})\\s*${unit}$`,'i').exec(clean);
+      if (correction) return spokenNumber(correction[1])??undefined;
     }
-    return /^(?:分析预算[，, ]*上限|budget\s+limit\s+)\s*(\d{1,9})\s*元?$/i.exec(text)?.[1];
+    const limit=new RegExp(`^(?:分析预算[，, ]*上限|budget\\s+limit\\s+)\\s*[¥$]?\\s*(${numbers})\\s*${unit}$`,'i').exec(clean);
+    return limit?spokenNumber(limit[1])??undefined:undefined;
   },
   execute({text},value) {
     const cap=Number(value);

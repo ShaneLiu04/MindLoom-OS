@@ -1,25 +1,30 @@
 // Window lifecycle adapted from desktop/src/main/index.ts (9d1c11d).
 // Copyright (c) 2025-2026 ShaneLiu04 and the original desktop contributors. See ../../NOTICE.
-import {app, BrowserWindow, dialog, globalShortcut, ipcMain, screen,session,Notification} from 'electron';
+import {app, BrowserWindow, dialog, globalShortcut, ipcMain, screen,session,Notification,desktopCapturer,nativeImage} from 'electron';
 import path from 'node:path';
+import {execFile} from 'node:child_process';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {DesktopContext, bindShortcut} from './context.js';
 import {focusTracker} from './focus.js';
 import {mediaIntent} from '../server/media.js';
 import {VoiceSession,voiceReady} from './voice.js';
-import {isGoal} from '../public/goal-intent.js';
+import {StreamAsr,streamReady} from './stream-asr.js';
+import {resolve,label} from '../public/workspace-entry.js';
 import {nativeWindow,startNative} from './native.js';
 import {VisualTurn} from './visual-turn.js';
 import {randomUUID} from 'node:crypto';
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
+const appRoot = path.join(directory,'..');
+const python = process.env.AUTOS_PYTHON || path.join(appRoot,'..','.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
 const native=process.argv.includes('--native') && process.argv.includes('--system');
 let systemPort=Number(process.env.AUTOS_SYSTEM_PORT || 7667);
 let connected=!native;
 if (!Number.isInteger(systemPort)||systemPort<1||systemPort>65535) throw new Error('Invalid AUTOS_SYSTEM_PORT');
 const page = path.join(directory,'panel.html');
 const context = new DesktopContext();
-const voice = new VoiceSession();
+const streamAsr = new StreamAsr();
+const voice = new VoiceSession({stream:streamAsr});
 const visual=new VisualTurn();
 let voiceLease;
 function cancelVoice() {
@@ -30,6 +35,7 @@ function cancelVoice() {
 }
 const focus = focusTracker();
 let mainWindow;
+let regionWindow=null;
 const serviceWindows = new Map();
 let shortcut;
 let choosing = false;
@@ -46,6 +52,7 @@ const diagnostic = event => {
 function clear() {
   generation++;
   cancelTransfer();
+  if (regionWindow&&!regionWindow.isDestroyed()) regionWindow.destroy();
   focus.cancelSelection();
   cancelVoice();
   visual.clear();
@@ -119,6 +126,103 @@ async function choose(pair=false,image=false) {
   }
 }
 
+function runRegionOcr(png) {
+  return new Promise(resolve=>{
+    const child=execFile(python,['-B',path.join(appRoot,'media/ocr.py')],{
+      timeout:30000,windowsHide:true,maxBuffer:131072,encoding:'utf8',
+      env:{...process.env,HF_HUB_OFFLINE:'1',TRANSFORMERS_OFFLINE:'1',OMP_NUM_THREADS:'1'}
+    },(error,stdout)=>{
+      if (error) return resolve({lines:[],text:''});
+      try {
+        const result=JSON.parse(stdout);
+        resolve({lines:Array.isArray(result.lines)?result.lines:[],text:String(result.text||'')});
+      } catch {resolve({lines:[],text:''});}
+    });
+    child.stdin?.on('error',()=>{});
+    child.stdin?.end(png);
+  });
+}
+
+function pickRegion(image,display) {
+  return new Promise((resolve,reject)=>{
+    const bounds=display.bounds;
+    const win=regionWindow=new BrowserWindow({
+      x:bounds.x,y:bounds.y,width:bounds.width,height:bounds.height,
+      frame:false,transparent:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,movable:false,
+      fullscreenable:false,show:false,backgroundColor:'#081829',
+      webPreferences:{preload:path.join(directory,'region-preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}
+    });
+    win.setAlwaysOnTop(true,'screen-saver');
+    win.removeMenu();
+    win.setMenuBarVisibility?.(false);
+    let settled=false;
+    const finish=value=>{
+      if (settled) return;
+      settled=true;
+      ipcMain.removeListener('region-select',onSelect);
+      ipcMain.removeListener('region-cancel',onCancel);
+      if (regionWindow===win) regionWindow=null;
+      if (!win.isDestroyed()) win.destroy();
+      resolve(value);
+    };
+    const onSelect=(event,rect)=>{
+      if (event.sender!==win.webContents) return;
+      finish(rect);
+    };
+    const onCancel=event=>{
+      if (event.sender!==win.webContents) return;
+      finish(null);
+    };
+    ipcMain.on('region-select',onSelect);
+    ipcMain.on('region-cancel',onCancel);
+    win.on('closed',()=>finish(null));
+    win.webContents.once('did-finish-load',()=>{
+      if (win.isDestroyed()) return;
+      win.webContents.send('region-image',`data:image/png;base64,${image.toPNG().toString('base64')}`);
+      win.show();
+      win.focus();
+    });
+    win.loadFile(path.join(directory,'region.html')).catch(()=>{
+      if (settled) return;
+      settled=true;
+      ipcMain.removeListener('region-select',onSelect);
+      ipcMain.removeListener('region-cancel',onCancel);
+      if (regionWindow===win) regionWindow=null;
+      if (!win.isDestroyed()) win.destroy();
+      reject(new Error('无法打开局部画面选择器'));
+    });
+  });
+}
+
+async function chooseRegion() {
+  if (!mainWindow?.isFocused()) throw new Error('请返回面板后选择局部画面');
+  if (regionWindow) throw new Error('局部画面选择已在进行');
+  const display=screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const scale=display.scaleFactor||1;
+  const sources=await desktopCapturer.getSources({types:['screen'],
+    thumbnailSize:{width:Math.round(display.size.width*scale),height:Math.round(display.size.height*scale)}});
+  const source=sources.find(item=>item.display_id===String(display.id))||sources[0];
+  if (!source||source.thumbnail.isEmpty()) throw new Error('无法读取显示器画面');
+  const full=source.thumbnail;
+  const rect=await pickRegion(full,display);
+  mainWindow?.show();
+  mainWindow?.focus();
+  if (!rect) return null;
+  const fullSize=full.getSize();
+  const scaleX=fullSize.width/rect.viewportW, scaleY=fullSize.height/rect.viewportH;
+  const x=Math.max(0,Math.min(fullSize.width-1,Math.round(rect.x*scaleX)));
+  const y=Math.max(0,Math.min(fullSize.height-1,Math.round(rect.y*scaleY)));
+  const width=Math.max(1,Math.min(fullSize.width-x,Math.round(rect.w*scaleX)));
+  const height=Math.max(1,Math.min(fullSize.height-y,Math.round(rect.h*scaleY)));
+  if (width<8||height<8) throw new Error('选区过小');
+  const crop=full.crop({x,y,width,height});
+  const png=crop.toPNG();
+  if (!png.length||png.length>4*1024*1024) throw new Error('选区图像不可用或过大');
+  const selected=visual.selectBytes(png,`局部画面 ${width}×${height}`);
+  const ocr=await runRegionOcr(png);
+  return {...selected,ocr,scope:{width,height,display:display.label||'当前显示器'}};
+}
+
 // The native HUD receives counts, never evidence, raw values or draft content.
 function observeInbox(contents) {
   const client=session.fromPartition(`autos-${systemPort}`);
@@ -175,14 +279,16 @@ async function voicePriority(id,active,task='voice') {
       body:JSON.stringify({action:'voice',id,active,task})});
   } catch { /* Dictation works even with the workspace service offline. */ }
 }
-const activityIntent=text=>/^(?:主动发现|算力调度|打开主动发现|open activity|订阅画面[：:]|发现画面[：:])/i.test(text.trim());
-function destination(text) {
-  if (!process.argv.includes('--system')) return;
-  if (/^(?:能力中心|extensions|open extensions|运行能力[：:]|run extension:)/i.test(text)) return 'extensions';
-  if (/^(工作画布|打开工作画布|open work board|work board)[。.!！]?$/i.test(text)) return 'board';
-  if (/^(证据与时间|决策时间线|evidence history)[。.!！]?$/i.test(text)) return 'history';
-  if (/^(统一桌面|打开桌面|home|open desktop)[。.!！]?$/i.test(text)) return 'home';
-  if (/^(控制中心|设置|settings)[。.!！]?$/i.test(text)) return 'control';
+const system=process.argv.includes('--system');
+function systemTarget(text) {
+  if (!system||typeof text!=='string') return null;
+  return resolve(text);
+}
+const summaryFor={extension:'已切换到能力中心',discovery:'已切换到主动发现',goal:'已切换到持续意图'};
+const studioIntent=/^(?:打开创作室|咔哒一下|找回草稿|继续写作|open studio|resume writing)[。.!！]?$/i;
+function openTarget(target,input) {
+  const value=target.kind==='destination'?'':input;
+  return openService(target.id,value);
 }
 
 // Only transfer explicit intent text. Panel preload and local file grants stay isolated.
@@ -272,7 +378,8 @@ function createWindow() {
       contextIsolation:true, nodeIntegration:false, sandbox:true,
       partition:'autos-intent', devTools:false,
       additionalArguments:[...(process.argv.includes('--system')?['--autos-board']:[]),
-        ...(native||process.argv.includes('--interim')?['--autos-preview']:[])]
+        ...(native||process.argv.includes('--interim')?['--autos-preview']:[]),
+        ...(streamReady()?['--autos-stream']:[])]
     }
   });
   const contents = mainWindow.webContents;
@@ -303,6 +410,7 @@ function createWindow() {
   handle('choose-file', () => choose());
   handle('choose-pair', () => choose(true));
   handle('choose-image',()=>choose(false,true));
+  handle('choose-region',()=>chooseRegion());
   handle('match-image',async text=>{
     if (!visual.active) throw new Error('图片授权已失效');
     const id=randomUUID();
@@ -328,10 +436,17 @@ function createWindow() {
     const name=context.selectText(parts);
     return {name,commands:context.commands()};
   });
-  handle('voice-begin',()=>{
+  handle('voice-begin',async duplex=>{
     if (!mainWindow.isFocused() || !voiceReady()) throw new Error('请先配置本地语音模型和 Python 环境');
     cancelVoice();
-    const id=voice.begin();
+    if (duplex===true&&streamReady()) {
+      try {await streamAsr.ensureReady();}
+      catch (error) {
+        diagnostic(`asr-stream:${error.message}`);
+        throw new Error('本地流式语音不可用，请检查模型依赖');
+      }
+    }
+    const id=voice.begin(duplex===true);
     voiceLease={id,ready:voicePriority(id,true)};
     return id;
   });
@@ -342,6 +457,24 @@ function createWindow() {
     await lease.ready;
     return voice.preview(id,bytes);
   });
+  handle('voice-stream-audio',async({id,bytes})=>{
+    const lease=voiceLease;
+    if (!lease||lease.id!==id) throw new Error('录音已取消');
+    await lease.ready;
+    return voice.streamAudio(id,bytes);
+  });
+  handle('voice-stream-preview',async({id})=>{
+    const lease=voiceLease;
+    if (!lease||lease.id!==id) return '';
+    await lease.ready;
+    return voice.streamPreview(id);
+  });
+  handle('voice-stream-finish',async({id})=>{
+    const lease=voiceLease;
+    if (!lease||lease.id!==id) throw new Error('录音已取消');
+    await lease.ready;
+    return voice.streamFinish(id);
+  });
   handle('voice-finish',async({id,bytes})=>{
     const lease=voiceLease;
     if (!lease || lease.id!==id) throw new Error('录音已取消');
@@ -349,25 +482,47 @@ function createWindow() {
     try {return await voice.finish(id,bytes);}
     finally {if (voiceLease===lease) cancelVoice();}
   });
+  handle('voice-utterance',async({id,bytes})=>{
+    const lease=voiceLease;
+    if (!lease || lease.id!==id) throw new Error('录音已取消');
+    await lease.ready;
+    return voice.finishUtterance(id,bytes);
+  });
+  handle('preview-intent',async input=>{
+    if (!mainWindow.isFocused()) throw new Error('请先返回面板');
+    return context.preview(input);
+  });
+  handle('run-local-intent',async input=>{
+    if (!mainWindow.isFocused()) throw new Error('请先返回面板');
+    const result=await context.run(input);
+    diagnostic('duplex-local');
+    return result;
+  });
+  handle('abort-intent',()=>context.abort('已停止当前核查'));
   handle('forget-file', () => { clear(); diagnostic('revoked'); });
   handle('hide-panel', hidePanel);
   handle('open-tasks',()=>openService('tasks'));
-  handle('open-canvas',intent=>destination(intent)?openService(destination(intent),intent):activityIntent(intent)?openService('activity',intent):isGoal(intent)?openService('goals',intent):/^(?:打开创作室|咔哒一下|找回草稿|继续写作|open studio|resume writing)$/i.test(intent)
-    ? openService('studio') : openService(mediaIntent(intent)?'media':'canvas',intent));
+  handle('open-canvas',intent=>{
+    const target=systemTarget(intent);
+    if (target) return openTarget(target,intent);
+    if (studioIntent.test(typeof intent==='string'?intent.trim():'')) return openService('studio');
+    return openService(mediaIntent(intent)?'media':'canvas',intent);
+  });
   handle('quit-panel', () => app.quit());
   handle('run-intent', async input => {
     cancelVoice();
-    const target=typeof input==='string' && destination(input.trim());
+    const value=typeof input==='string'?input.trim():'';
+    const target=systemTarget(value);
     if (target) {
-      await openService(target,target==='extensions'?input.trim():'');
-      return {cleared:true,summary:'已切换工作空间'};
+      await openTarget(target,value);
+      return {cleared:true,summary:target.kind==='destination'?`已切换到${label(target.id)}`:summaryFor[target.kind]||'已切换工作空间'};
     }
-    if (typeof input==='string' && activityIntent(input)) {
-      await openService('activity',input);
-      return {cleared:true,summary:'已切换到主动发现'};
+    if (studioIntent.test(value)) {
+      await openService('studio');
+      return {cleared:true,summary:'已切换到创作室'};
     }
-    if (typeof input==='string' && isGoal(input)) {
-      await openService('goals',input);
+    if (system && /^(?:请|帮我)?(?:持续关注|持续监测|持续跟踪|关注|监测|跟踪|watch\s+)/i.test(value)) {
+      await openService('goals',value);
       return {cleared:true,summary:'已切换到持续意图'};
     }
     const result = await context.run(input);
@@ -404,6 +559,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', () => {
     clear();
+    streamAsr.close();
     globalShortcut.unregisterAll();
   });
 }

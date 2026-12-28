@@ -17,6 +17,8 @@
   <form>
     <input aria-label="输入意图" maxlength="128" placeholder="输入意图，例如：分析星舟项目过去半年的进展" autocomplete="off">
     <button type="button" id="mic" title="按住说话（F8）· 松开后仅转写，最长 15 秒">按住说话 F8</button>
+    <button type="button" id="duplex" title="边听边做（F9）：持续收音，只提前核查已授权资料；写入、订阅、导出与导航仍需确认">边听边做 F9</button>
+    <button type="button" id="tts" aria-pressed="false" title="本地语音播报结果摘要（默认关闭；播报时暂停收音以防回声）">朗读 关</button>
     <button>执行 ↵</button>
   </form>
   <div id="voice-status" role="status" hidden></div>
@@ -25,6 +27,7 @@
     <button id="pair" title="先选基线，再选当前报告 · Ctrl Shift O">对比两份报告</button>
     <button id="selection" title="打开临时选区预览 · Ctrl Shift V">临时选区</button>
     <button id="picture" title="选择 JPEG 或 PNG · Ctrl I">图片 + 语音</button>
+    <button id="region" hidden title="选择屏幕局部区域 · 本地 OCR · 仅本次只读 · Ctrl Shift G">局部画面</button>
     <span id="name">尚未授权</span><button id="forget" hidden>撤销授权</button>
     <button id="canvas" title="只传入意图，不传递面板临时文件">意图画布　Ctrl ↵</button>
     <small>本地执行 · 只读</small>
@@ -57,7 +60,7 @@
   <footer>
     <span role="status" id="selection-info"></span>
     <button id="discard">取消</button>
-    <button id="visual-query" hidden disabled title="把选区 A 填入意图栏，回车后预览订阅，最多 80 字">作为画面线索</button>
+    <button id="visual-query" hidden disabled title="只带入选区 A 的文字打开主动发现，确认前不开始订阅，最多 80 字">作为画面线索</button>
     <button id="to-board" hidden disabled title="仅限选区 A，最多 4000 字">送到工作画布草稿</button>
     <button id="accept" disabled>仅本次使用</button>
   </footer>

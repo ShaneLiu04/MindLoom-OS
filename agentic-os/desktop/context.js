@@ -97,6 +97,48 @@ export class DesktopContext {
     return name;
   }
 
+  abort(reason='已取消') {
+    this.#turn?.abort(new Error(reason));
+    this.#turn=null;
+  }
+
+  // Read-only speculative check while speech is still in progress. Never updates #recent,
+  // never clears the grant and never publishes anything outside the panel.
+  async preview(input) {
+    const start = performance.now();
+    const snapshot = this.#snapshot;
+    if (!snapshot) throw Object.assign(new Error('请先授权一份文件'), {code:'NO_GRANT'});
+    if (typeof input !== 'string' || input.length > 128) throw new Error('请输入简短指令');
+    const text = input.trim();
+    if (!text || /^(?:stop|cancel|停止|取消|撤销授权)[。.!！]?$/i.test(text))
+      throw Object.assign(new Error('预览不处理停止指令'), {code:'PREVIEW_SKIP'});
+    this.#turn?.abort(new Error('已由新语音取代'));
+    const turn=this.#turn=new AbortController();
+    const cancelled=Promise.withResolvers();
+    const onAbort=()=>cancelled.reject(turn.signal.reason);
+    turn.signal.addEventListener('abort',onAbort,{once:true});
+    const previous=this.#recent && this.#clock()-this.#recent.time<=15000?this.#recent:null;
+    try {
+      const {provider,mode,state}=this.#registry.resolve(snapshot.scope,text,previous);
+      if (provider.route) {
+        const parsed=this.#router.parseInput({text:provider.route,source:'desktop',force:true});
+        const {level}=await Promise.race([this.#router.route(parsed),cancelled.promise]);
+        turn.signal.throwIfAborted();
+        if (level!==provider.level) throw new Error('当前执行器无法处理此指令');
+      }
+      const output=await Promise.race([provider.execute(snapshot,mode,state,turn.signal),cancelled.promise]);
+      turn.signal.throwIfAborted();
+      return {...output.result,capability:provider.id,label:provider.label,level:provider.level,
+        elapsed:Math.ceil(performance.now()-start),preview:true};
+    } catch (error) {
+      turn.signal.throwIfAborted();
+      throw error;
+    } finally {
+      turn.signal.removeEventListener('abort',onAbort);
+      if (this.#turn===turn) this.#turn=null;
+    }
+  }
+
   async run(input) {
     const start = performance.now();
     const snapshot = this.#snapshot;
