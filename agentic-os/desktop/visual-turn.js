@@ -45,11 +45,16 @@ export class VisualTurn {
       if (!info.isFile()||info.size<8||info.size>4194304) throw Error('图片最大 4 MiB');
       const bytes=Buffer.alloc(info.size+1);
       if (fs.readSync(fd,bytes)!==info.size||fs.fstatSync(fd).mtimeMs!==info.mtimeMs) throw Error('图片已变化');
-      const png=bytes.readBigUInt64BE()===0x89504e470d0a1a0an;
-      if (!png && bytes.readUInt16BE()!==0xffd8) throw Error('图片格式不符');
-      this.#bytes=bytes.subarray(0,info.size);
-      return {name:path.basename(file),image:`data:image/${png?'png':'jpeg'};base64,${this.#bytes.toString('base64')}`};
+      return this.selectBytes(bytes.subarray(0,info.size),path.basename(file));
     } finally {fs.closeSync(fd);}
+  }
+  selectBytes(bytes,name='本次图片') {
+    this.clear();
+    if (!Buffer.isBuffer(bytes)||bytes.length<8||bytes.length>4194304) throw Error('图片最大 4 MiB');
+    const png=bytes.readBigUInt64BE()===0x89504e470d0a1a0an;
+    if (!png&&bytes.readUInt16BE()!==0xffd8) throw Error('图片格式不符');
+    this.#bytes=Buffer.from(bytes);
+    return {name,image:`data:image/${png?'png':'jpeg'};base64,${this.#bytes.toString('base64')}`};
   }
   async ask(text) {
     if (!this.active) throw Error('请先授权一张图片');

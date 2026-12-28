@@ -8,3 +8,5 @@ onnxruntime==1.31.0
 opencc-python-reimplemented==0.1.7
 Pillow==12.3.0
 tokenizers==0.22.2
+sherpa-onnx==2.0.4
+rapidocr-onnxruntime==1.4.4

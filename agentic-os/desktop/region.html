@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'self'">
+<title>选择局部画面</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#081829;color:#effaff;font:14px "Segoe UI","Microsoft YaHei",sans-serif}
+#shot{position:fixed;inset:0;width:100%;height:100%;object-fit:fill;user-select:none;-webkit-user-drag:none;pointer-events:none}
+#mask{position:fixed;inset:0;background:#04101b55;pointer-events:none}
+#rect{position:fixed;display:none;border:2px solid #79f4d8;background:#79f4d826;box-shadow:0 0 0 1px #04101b,0 0 18px #79f4d866;pointer-events:none}
+#bar{position:fixed;top:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:9px 14px;border-radius:12px;background:#0e2338ee;border:1px solid #79f4d866;box-shadow:0 12px 36px #0008;white-space:nowrap}
+button{border:1px solid #79f4d866;background:#15394a;color:#c8f9f0;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+#confirm{background:#79f4d8;color:#062d31;font-weight:650}
+</style>
+<img id="shot" alt="">
+<div id="mask"></div>
+<div id="rect"></div>
+<div id="bar">
+  <span>拖动选择局部画面 · 只读本次快照 · 不持续录屏</span>
+  <button id="confirm" disabled>确认选区 ↵</button>
+  <button id="cancel">取消 Esc</button>
+</div>
+<script src="region.js"></script>
+</html>

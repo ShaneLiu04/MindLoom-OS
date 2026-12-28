@@ -1,21 +1,193 @@
 const $ = selector => document.querySelector(selector);
 const api = window.autos;
 const field = $('input');
-const cancelVoice=attachDictation(api,field);
+const cancelVoice=attachDictation(api,field,{onSpeechStart,onPartial,onFinal});
 const commands = new Map();
 let epoch = 0;
 let picture=false;
 let pictureQuery=null;
+let liveSeq=0, liveToken=0, liveLastPartial='';
+let ttsEnabled=false, ttsUtterance=null;
+const synth=typeof speechSynthesis!=='undefined'?speechSynthesis:null;
+function ttsStatus(speaking) {
+  const status=$('#voice-status');
+  if (!status) return;
+  if (speaking) {
+    status.textContent='本地播报中 · Esc 或关闭朗读停止';
+    status.hidden=false;
+  } else if (status.textContent.startsWith('本地播报中')) {
+    status.textContent='';
+    status.hidden=true;
+  }
+}
+function stopSpeak() {
+  try {synth?.cancel();} catch { /* no speech engine */ }
+  ttsUtterance=null;
+  ttsStatus(false);
+  window.dispatchEvent(new CustomEvent('autos-tts',{detail:{speaking:false}}));
+}
+function speakSummary(title,lines=[]) {
+  if (!ttsEnabled||!synth||typeof SpeechSynthesisUtterance!=='function'||!title) return;
+  const clip=(`${title}${lines.length?'。'+lines.slice(0,2).join('；'):''}`).slice(0,180);
+  try {
+    synth.cancel();
+    const utterance=new SpeechSynthesisUtterance(clip);
+    utterance.lang='zh-CN';
+    utterance.rate=1.05;
+    const voices=synth.getVoices?.()||[];
+    const voice=voices.find(v=>/^zh/i.test(v.lang))||voices[0];
+    if (voice) utterance.voice=voice;
+    utterance.onstart=()=>{
+      ttsStatus(true);
+      window.dispatchEvent(new CustomEvent('autos-tts',{detail:{speaking:true}}));
+    };
+    utterance.onend=utterance.onerror=()=>{
+      if (ttsUtterance===utterance) ttsUtterance=null;
+      ttsStatus(false);
+      window.dispatchEvent(new CustomEvent('autos-tts',{detail:{speaking:false}}));
+    };
+    ttsUtterance=utterance;
+    synth.speak(utterance);
+  } catch { /* Optional local speech only. */ }
+}
+{
+  const button=$('#tts');
+  if (!button||!synth||typeof SpeechSynthesisUtterance!=='function') {
+    if (button) button.hidden=true;
+  } else {
+    button.onclick=()=>{
+      ttsEnabled=!ttsEnabled;
+      button.setAttribute('aria-pressed',String(ttsEnabled));
+      button.textContent=ttsEnabled?'朗读 开':'朗读 关';
+      if (!ttsEnabled) stopSpeak();
+      else {synth.getVoices?.();}
+    };
+  }
+}
 field.addEventListener('input',()=>{
+  paintNext();
   if (!picture || pictureQuery===null || field.value.trim()===pictureQuery) return;
   pictureQuery=null;
   epoch++;
   display('AUTOS  /  VISION','核对新的描述','按回车重新匹配，图片仍仅限本次使用。');
 });
 
+function liveGrant() {
+  return !$('#forget').hidden&&!picture;
+}
+function liveDisplay(label,title,detail,lines=[],active) {
+  display(label,title,detail,lines,active);
+}
+function onSpeechStart(seq) {
+  liveSeq=seq;
+  liveLastPartial='';
+  const token=++epoch;
+  liveToken=token;
+  field.value='';
+  if (api.abortIntent) api.abortIntent().catch(()=>{});
+  display('AUTOS  /  LIVE','正在倾听…','边听边做 · 仅提前核查已授权资料；写入、订阅、导出与导航仍需确认',[]);
+}
+function onPartial(raw,seq) {
+  if (seq!==liveSeq) return;
+  const text=raw.trim();
+  if (!text||text===liveLastPartial) return;
+  liveLastPartial=text;
+  if (!liveGrant()||!api.previewIntent) return;
+  if (/^(?:stop|cancel|停止|取消|撤销授权)[。.!！]?$/i.test(text)) return;
+  const token=++epoch;
+  liveToken=token;
+  api.previewIntent(text).then(({value:result,error})=>{
+    if (token!==liveToken||token!==epoch||seq!==liveSeq||error||!result) return;
+    if (result.cleared) return;
+    liveDisplay(`${result.level}  /  ${result.label}  ·  ${result.elapsed} ms`, result.summary,
+      `提前核查 · ${result.method} · 仍在倾听`, result.lines, result.capability);
+    if (['metric-comparison','section-comparison'].includes(result.surface?.type))
+      showComparison(result.surface,result.capability);
+  }).catch(()=>{});
+}
+function onFinal(raw,seq) {
+  if (seq!==liveSeq) return;
+  const text=raw.trim();
+  if (/^(?:停止|暂停|stop|pause|cancel|取消)[。.!！]?$/i.test(text)) {
+    field.value='';
+    liveToken=++epoch;
+    liveLastPartial='';
+    if (api.abortIntent) api.abortIntent().catch(()=>{});
+    display('AUTOS  /  LIVE','已停止当前核查','继续倾听中；按 F9 结束会话',[]);
+    return;
+  }
+  if (/^(?:撤销授权|清空授权|forget)[。.!！]?$/i.test(text)) return $('#forget').click();
+  const token=++epoch;
+  liveToken=token;
+  if (liveGrant()&&api.localIntent) {
+    api.localIntent(text).then(({value:result,error})=>{
+      if (token!==liveToken||token!==epoch||seq!==liveSeq) return;
+      if (error||!result) {
+        display('AUTOS  /  LIVE','已识别，等待确认',
+          `「${text}」不是已授权资料的本地只读操作；按回车执行或选择下一步。`,[]);
+        return;
+      }
+      if (result.cleared) return;
+      liveDisplay(`${result.level}  /  ${result.label}  ·  ${result.elapsed} ms`, result.summary,
+        `边听边做 · ${result.method}`, result.lines, result.capability);
+      if (['metric-comparison','section-comparison'].includes(result.surface?.type))
+        showComparison(result.surface,result.capability);
+      speakSummary(result.summary,result.lines);
+    }).catch(()=>{});
+    return;
+  }
+  display('AUTOS  /  LIVE','已识别，等待确认','按回车执行，或选择下一步交接。');
+}
+
 function submit(command) {
   field.value=command;
   $('form').requestSubmit();
+}
+
+function nextActions() {
+  const text=field.value.trim();
+  if (!text||text.length>4000||text.includes('\0')||!text.isWellFormed()) return [];
+  if (!$('#forget').hidden&&!picture) return [];
+  const actions=[];
+  if (api.onGoals&&/^(?:请|帮我)?(?:持续关注|持续监测|持续跟踪|关注|监测|跟踪|watch\s+)/i.test(text)) actions.push(['持续关注','goal']);
+  if (text.length<=128) actions.push(['查找资料','search']);
+  if (text.length<=80&&!/[\r\n]/.test(text)) actions.push(['作为画面线索','clue']);
+  if (api.boardDraft) actions.push(['送到工作画布','board']);
+  return actions;
+}
+function runNext(action) {
+  const text=field.value.trim();
+  if (!text) return;
+  cancelVoice();
+  if (action==='goal') return $('#canvas').click();
+  if (action==='search') {
+    api.canvas(text).then(({error})=>{if(error) display('AUTOS  /  SEARCH','无法打开检索资料',error);});
+    return;
+  }
+  if (action==='clue') {
+    api.canvas('订阅画面：'+text).then(({error})=>{if(error) display('AUTOS  /  DISCOVERY','无法打开主动发现',error);});
+    return;
+  }
+  if (action==='board') {
+    api.boardDraft(text).then(({error})=>{if(error) display('AUTOS  /  BOARD','无法送到工作画布',error);});
+  }
+}
+function paintNext() {
+  const detail=$('#detail');
+  detail.querySelector('#next-actions')?.remove();
+  const actions=nextActions();
+  if (!actions.length) return;
+  const rail=document.createElement('span');
+  rail.id='next-actions';
+  for (const [name,action] of actions) {
+    const button=document.createElement('button');
+    button.type='button';
+    button.dataset.next=action;
+    button.textContent=name;
+    button.onclick=()=>runNext(action);
+    rail.append(button);
+  }
+  detail.append(rail);
 }
 
 function menu(items) {
@@ -58,6 +230,7 @@ function display(label, title, detail, lines = [],active) {
   $('pre').textContent = lines.join('\n');
   $('pre').scrollTop = 0;
   commands.forEach(btn=>btn.classList.toggle('active',btn.dataset.id===active));
+  paintNext();
 }
 
 function showComparison({rows,actions,empty,type},capability) {
@@ -136,6 +309,7 @@ function dismissPreview() {
 }
 
 function reset(title = '说出目标，或选择本次资料') {
+  stopSpeak();
   picture=false;
   pictureQuery=null;
   field.placeholder='输入意图，例如：分析星舟项目过去半年的进展';
@@ -149,12 +323,12 @@ function reset(title = '说出目标，或选择本次资料') {
   $('#forget').hidden = true;
   display('AUTOS  /  INTENT',title,'按住 F8 听写，核对文字后按回车。Esc 清除临时授权。',
     api.boardDraft?[
-      '能力中心　 /　运行能力：检查检索质量',
-      '工作画布　 /　证据与时间　 /　控制中心',
-      'Ctrl I 选择图片　 ·　Ctrl Shift V 导入选区'
+      '首页　/　检索资料　/　工作画布　/　证据与时间',
+      '持续意图　/　主动发现　/　创作室　/　能力中心　/　控制中心',
+      'Ctrl I 选择图片　 ·　Ctrl Shift G 局部画面　 ·　Ctrl Shift V 导入选区　 ·　F9 边听边做'
     ]:[
       '支持 Markdown、TXT · UTF-8 · 最大 128 KiB',
-      'Ctrl I 选择图片　 ·　Ctrl Shift V 导入选区',
+      'Ctrl I 图片　 ·　Ctrl Shift G 局部画面　 ·　Ctrl Shift V 选区　 ·　F9 边听边做',
       '对比两份报告：按 Ctrl Shift O，先选基线，再选当前。'
     ]);
 }
@@ -201,6 +375,47 @@ $('#picture').onclick=async()=>{
     '本地 CLIP · 仅本次图片与描述',
     '没有自动截图，不写入长期索引。'
   ]);
+  field.placeholder='描述画面，例如：海边的灯塔';
+  field.focus();
+};
+$('#region').hidden=!api.region;
+$('#region').onclick=async()=>{
+  reset('等待选择局部画面');
+  await api.clear().catch(()=>{});
+  const token=epoch;
+  const {value,error}=await api.region();
+  if (epoch!==token) return;
+  if (!value) return reset(error||'已取消局部画面');
+  picture=true;
+  pictureQuery=null;
+  $('aside').replaceChildren();
+  const img=document.createElement('img');
+  img.alt='本次局部画面';
+  img.src=value.image;
+  $('aside').append(img);
+  $('#name').textContent=value.name;
+  $('#forget').hidden=false;
+  const lines=value.ocr?.lines||[];
+  display('AUTOS  /  REGION','局部画面 · 仅本次只读',
+    `范围 ${value.scope.width}×${value.scope.height} 像素 · 本地 OCR ${lines.length} 行`,
+    lines.slice(0,8).map(item=>`${item.text}${item.score?`  ·  ${Math.round(item.score*100)}%`:''}`));
+  const recognized=value.ocr?.text||'';
+  if (recognized) {
+    const actions=document.createElement('span');
+    actions.id='next-actions';
+    const add=(name,run)=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=name;
+      button.onclick=run;
+      actions.append(button);
+    };
+    add('查找资料',()=>{cancelVoice();api.canvas(recognized.replace(/\s+/g,' ').slice(0,128));});
+    if (recognized.length<=80&&!/[\r\n]/.test(recognized))
+      add('作为画面线索',()=>{cancelVoice();api.canvas('订阅画面：'+recognized);});
+    if (api.boardDraft) add('送到工作画布',()=>{cancelVoice();api.boardDraft(recognized);});
+    if (actions.children.length) $('#detail').append(actions);
+  }
   field.placeholder='描述画面，例如：海边的灯塔';
   field.focus();
 };
@@ -261,13 +476,13 @@ preview.oncancel=event=>{
   dismissPreview();
 };
 $('#discard').onclick=dismissPreview;
-visualQuery.onclick=()=>{
+visualQuery.onclick=async()=>{
   if (!preview.open || visualQuery.disabled) return;
   const query=sources[0].value.trim();
   dismissPreview();
-  field.value='订阅画面：'+query;
-  field.focus();
-  display('AUTOS  /  DISCOVERY','核对画面描述','回车后选择本地目录和关联文档。确认前不开始订阅。');
+  cancelVoice();
+  const {error}=await api.canvas('订阅画面：'+query);
+  if (error) display('AUTOS  /  DISCOVERY','无法打开主动发现',error);
 };
 toBoard.onclick=async()=>{
   if (!preview.open || toBoard.disabled) return;
@@ -337,32 +552,22 @@ $('form').onsubmit = async event => {
     const text=field.value.trim();
     pictureQuery=text;
     display('AUTOS  /  VISION','正在本地核对…',text);
-    const {value,error}=await api.matchImage(text);
+    const {value:match,error}=await api.matchImage(text);
     if (epoch!==token || field.value.trim()!==text) return;
     if (error) return display('AUTOS  /  VISION','无法匹配',error);
-    display('AUTOS  /  VISION',`图文相似度 ${value.score.toFixed(3)}`,text,[
-      '候选场景：'+value.labels.join(' · '),
+    display('AUTOS  /  VISION',`图文相似度 ${match.score.toFixed(3)}`,text,[
+      '候选场景：'+match.labels.join(' · '),
       '余弦相似度不是识别概率，也不是开放式问答。',
       '可继续更换描述；Esc 清除本次图片。'
     ]);
-    if (api.onGoals && text.length<=80) {
-      const watch=document.createElement('button');
-      watch.textContent='用这段描述预览订阅';
-      watch.title='只带入已核对的文字，不传图片；另行确认目录和文档。';
-      watch.onclick=async()=>{
-        if (epoch!==token||field.value.trim()!==text) return;
-        cancelVoice();
-        const {error}=await api.canvas('订阅画面：'+text);
-        if (error && epoch===token) display('AUTOS  /  VISION','无法打开订阅',error);
-      };
-      $('#detail').append(watch);
-    }
+    speakSummary(`图文相似度 ${match.score.toFixed(3)}`,match.labels);
     return;
   }
-  if (/^(?:打开创作室|咔哒一下|找回草稿|继续写作|open studio|resume writing)$/i.test(field.value.trim()))
-    return $('#canvas').click();
-  if ($('#forget').hidden && /项目|里程碑|趋势|知识库|检索资料|视频|图片|照片|音频|录音|画面|说了什么|语音|字幕/.test(field.value))
-    return $('#canvas').click();
+  if ($('#forget').hidden) {
+    if (api.onGoals) return $('#canvas').click();
+    if (/项目|里程碑|趋势|知识库|检索资料|视频|图片|照片|音频|录音|画面|说了什么|语音|字幕/.test(field.value))
+      return $('#canvas').click();
+  }
   const token = ++epoch;
   const {value, error} = await api.run(field.value);
   if (token !== epoch) return;
@@ -372,20 +577,23 @@ $('form').onsubmit = async event => {
     value.summary,value.method,value.lines,value.capability);
   if (['metric-comparison','section-comparison'].includes(value.surface?.type))
     showComparison(value.surface,value.capability);
+  speakSummary(value.summary,value.lines);
 };
 document.addEventListener('keydown', e => {
   if (preview.open || e.isComposing || e.repeat) return;
-  if (e.key === 'Escape') { cancelVoice(); api.hide(); }
+  if (e.key === 'Escape') { stopSpeak(); cancelVoice(); api.hide(); }
   else if (e.ctrlKey && e.key === 'Enter') $('#canvas').click();
   else if (e.ctrlKey && e.code === 'KeyO') $(e.shiftKey?'#pair':'#pick').click();
   else if (e.ctrlKey && e.code === 'KeyI') $('#picture').click();
   else if (e.ctrlKey && e.shiftKey && e.code==='KeyV') $('#selection').click();
+  else if (e.ctrlKey && e.shiftKey && e.code==='KeyG') $('#region').click();
   else if (e.ctrlKey && e.code === 'KeyT') $('#tasks').click();
   else if (e.altKey && /^Digit[1-9]$/.test(e.code)) commands.get(Number(e.code.at(-1)))?.click();
   else if (e.ctrlKey && e.code === 'KeyD') $('#forget').click();
   else return;
   e.preventDefault();
 });
+window.addEventListener('blur',()=>stopSpeak());
 api.onShow(key => {
   $('#key').textContent = key || '快捷键冲突 · 请设置 AUTOS_HOTKEY';
   field.focus();
