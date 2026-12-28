@@ -18,6 +18,7 @@ import { GoalRuntime } from './goals.js';
 import { Compute } from './compute.js';
 import { Activity } from './activity.js';
 import { Extensions } from './extensions.js';
+import { ClosedLoop } from './closed-loop.js';
 import { seedWorkspace } from './seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -110,6 +111,7 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
       return reclaimed;
     };
     space.activity=new Activity(board,Date.now,editor.writer);
+    space.closedLoop=new ClosedLoop(space);
   }
   kernel.db
     .prepare("INSERT INTO meta(key,value) VALUES('demo_mode',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
@@ -187,7 +189,45 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
         try {
           if (system && pathname==='/api/extensions') {
             if (!['GET','POST'].includes(req.method)) return sendJson(res,405,{error:'Use GET or POST'});
-            return sendJson(res,200,await space.extensions.request(req.method==='POST'?(await readBody(req)??{}):undefined));
+            const body=req.method==='POST'?(await readBody(req)??{}):undefined;
+            const loop=space.closedLoop;
+            let proc=null;
+            if (loop && body) {
+              if (body.action==='run' && typeof body.id==='string') {
+                const title=space.extensions.state().extensions.find(e=>e.id===body.id)?.manifest?.title||body.id;
+                proc=loop.begin({kind:'capability',origin:'extensions',goal:`运行能力：${title}`,scope:{capabilityId:body.id}});
+              }
+              if (['revoke','uninstall'].includes(body.action) && typeof body.id==='string')
+                loop.invalidateTarget('capability',body.id,body.action==='uninstall'?'capability_uninstalled':'capability_revoked');
+            }
+            let result;
+            try { result=await space.extensions.request(body); }
+            catch (err) { if (proc) loop.complete(proc.id,{status:'blocked',summary:err.message}); throw err; }
+            if (proc) {
+              const entry=result.extensions?.find(e=>e.id===body.id);
+              const preview=result.preview||null;
+              const refs=[{relation:'target',kind:'capability',sourceId:body.id,
+                name:entry?.manifest?.title||body.id,hash:'',line:0,label:entry?.manifest?.command||''}];
+              if (entry?.source) refs.push({kind:'document',sourceId:entry.source.id,name:entry.source.name,
+                hash:entry.source.hash,line:0,label:entry.manifest.title});
+              loop.refs(proc.id,refs);
+              loop.complete(proc.id,{status:'completed',
+                summary:preview?`${entry?.manifest?.title||body.id} · ${preview.total??0} 行`:'本地执行完成',
+                output:{type:'capability',extensionId:body.id,revision:entry?.revision,total:preview?.total??null}});
+              result.processId=proc.id;
+            }
+            return sendJson(res,200,result);
+          }
+          if (system && space.closedLoop && pathname==='/api/loop') {
+            if (req.method==='GET') {
+              const id=url.searchParams.get('id');
+              return sendJson(res,200,id?space.closedLoop.trace(id):space.closedLoop.list(url.searchParams.get('limit')));
+            }
+            if (req.method!=='POST') return sendJson(res,405,{error:'Use GET or POST'});
+            const body=await readBody(req)??{};
+            if (body.action==='cancel') return sendJson(res,200,space.closedLoop.cancel(body.id));
+            if (body.action==='resume') return sendJson(res,200,space.closedLoop.resume(body.id));
+            return sendJson(res,400,{error:'未知闭环操作'});
           }
           if (system && pathname==='/api/goals/summary' && req.method==='GET') {
             const discoveries=space.activity.pending();
@@ -202,16 +242,115 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
               space.compute.voice(command.id,command.active,command.task);
               return sendJson(res,200,{ok:true});
             }
-            return sendJson(res,200,await space.activity.request(command));
+            const loop=space.closedLoop;
+            let proc=null;
+            if (loop && command) {
+              if (command.action==='watch')
+                proc=loop.begin({kind:'watch',origin:'activity',goal:`订阅画面：${command.query||''}`,
+                  scope:{folder:command.folder,documentId:command.id}});
+              if (command.action==='stop' && typeof command.id==='string')
+                loop.invalidateTarget('watch',command.id,'watch_stopped');
+              if (command.action==='approve' && typeof command.id==='string')
+                proc=loop.begin({kind:'decision',origin:'activity',goal:'主动发现 · 确认引用',scope:{discoveryId:command.id}});
+            }
+            let result;
+            try { result=await space.activity.request(command); }
+            catch (err) { if (proc) loop.complete(proc.id,{status:'blocked',summary:err.message}); throw err; }
+            if (proc) {
+              if (command.action==='watch') {
+                const newest=result.rules?.[0];
+                const refs=[{relation:'target',kind:'watch',sourceId:newest?.id||command.id,
+                  name:newest?.query||command.query||'',hash:'',line:0,label:newest?.document||''}];
+                if (command.id && command.hash)
+                  refs.push({kind:'document',sourceId:command.id,name:newest?.document||'',hash:command.hash,line:0,label:'订阅锚点'});
+                loop.refs(proc.id,refs);
+                loop.complete(proc.id,{status:'active',summary:`订阅画面已生效 · ${newest?.query||command.query||''}`,
+                  output:{type:'watch',watchId:newest?.id||null,query:command.query||''}});
+              } else if (command.action==='approve') {
+                loop.complete(proc.id,{status:'completed',summary:'发现已确认并引用到画布',output:{type:'watch',discoveryId:command.id}});
+              }
+              result.processId=proc.id;
+            }
+            return sendJson(res,200,result);
           }
           if (system && pathname==='/api/goals') {
             if (!['GET','POST'].includes(req.method)) return sendJson(res,405,{error:'Use GET or POST'});
-            return sendJson(res,200,await space.goals.request(req.method==='POST'?(await readBody(req)??{}):undefined));
+            const body=req.method==='POST'?(await readBody(req)??{}):undefined;
+            const loop=space.closedLoop;
+            let proc=null;
+            if (loop && body) {
+              if (body.action==='create') {
+                const metric=space.goals.snapshot().series.find(s=>s.key===body.key)?.metric;
+                proc=loop.begin({kind:'goal',origin:'goals',goal:metric?`持续意图 · ${metric}`:'持续意图 · 建立目标',scope:{key:body.key||null}});
+              }
+              if (body.action==='approve')
+                proc=loop.begin({kind:'decision',origin:'goals',goal:'持续意图 · 复核草稿',scope:{goalId:body.id||null}});
+              if (body.action==='revise')
+                proc=loop.begin({kind:'goal',origin:'goals',goal:'持续意图 · 调整条件',scope:{goalId:body.id||null}});
+              if (['stop','forget'].includes(body.action) && typeof body.id==='string')
+                loop.invalidateTarget('goal',body.id,body.action==='stop'?'goal_stopped':'goal_forgotten');
+              if (body.action==='forget' && typeof body.key==='string')
+                loop.invalidateTarget('preference',body.key,'preference_forgotten');
+            }
+            let result;
+            try { result=await space.goals.request(body); }
+            catch (err) { if (proc) loop.complete(proc.id,{status:'blocked',summary:err.message}); throw err; }
+            if (proc) {
+              if (body.action==='create') {
+                const entry=result.goals?.find(g=>g.key===body.key);
+                const refs=[];
+                if (entry) {
+                  if (entry.id) refs.push({relation:'target',kind:'goal',sourceId:entry.id,
+                    name:entry.metric||'目标',hash:'',line:0,label:entry.metric||''});
+                  if (entry.source && entry.point)
+                    refs.push({kind:'document',sourceId:entry.source,name:entry.point.file||'',
+                      hash:entry.point.hash||'',line:entry.point.line||0,label:entry.metric||''});
+                }
+                loop.refs(proc.id,refs);
+                loop.complete(proc.id,{status:'active',summary:`持续意图已生效 · ${entry?.metric||''}`,
+                  output:{type:'goal',goalId:entry?.id||null,key:body.key||null}});
+              } else if (body.action==='approve') {
+                loop.complete(proc.id,{status:'completed',summary:'草稿复核已完成',output:{type:'goal',goalId:body.id||null,action:'approve'}});
+              } else if (body.action==='revise') {
+                loop.complete(proc.id,{status:'active',summary:'目标条件已更新',output:{type:'goal',goalId:body.id||null,action:'revise'}});
+              }
+              result.processId=proc.id;
+            }
+            return sendJson(res,200,result);
           }
           if (history && pathname==='/api/history') {
             if (!['GET','POST'].includes(req.method)) return sendJson(res,405,{error:'Use GET or POST'});
             const body=req.method==='POST'?(await readBody(req)??{}):undefined;
-            return sendJson(res,200,await history.request(body,Object.fromEntries(url.searchParams)));
+            const loop=space.closedLoop;
+            let proc=null;
+            if (loop && body) {
+              if (body.action==='checkpoint' && typeof body.decision==='string')
+                proc=loop.begin({kind:'history',origin:'history',goal:`记录决定：${body.decision.slice(0,80)}`});
+              if (body.action==='delete' && typeof body.id==='string')
+                loop.invalidateTarget('history',body.id,'checkpoint_deleted');
+            }
+            let result;
+            try { result=await history.request(body,Object.fromEntries(url.searchParams)); }
+            catch (err) { if (proc) loop.complete(proc.id,{status:'blocked',summary:err.message}); throw err; }
+            if (proc) {
+              const saved=result.saved;
+              const record=result.history?.find(item=>item.id===saved);
+              const refs=[{relation:'target',kind:'history',sourceId:saved,name:'检查点',hash:'',line:0,
+                label:body.decision.slice(0,80)}];
+              for (const link of record?.evidence||[]) {
+                const seen=new Set();
+                for (const f of [link.before,link.now]) {
+                  if (!f?.sourceId || seen.has(f.sourceId)) continue;
+                  seen.add(f.sourceId);
+                  refs.push({kind:'document',sourceId:f.sourceId,name:f.name||'',hash:f.hash||'',
+                    line:f.line||0,label:(f.label||'').slice(0,80)});
+                }
+              }
+              loop.refs(proc.id,refs);
+              loop.complete(proc.id,{status:'completed',summary:'检查点已保存',output:{type:'history',checkpointId:saved}});
+              result.processId=proc.id;
+            }
+            return sendJson(res,200,result);
           }
           if (board && pathname==='/api/board') {
             if (req.method==='GET') return sendJson(res,200,await board.request());
@@ -275,9 +414,36 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
           if (pathname==='/api/canvas' && req.method==='GET') return sendJson(res,200,await space.state());
           if (pathname==='/api/canvas' && req.method==='POST') {
             const command=await readBody(req) ?? {};
-            const result=await space.command(command);
-            if (command.action==='access')
+            const loop=space.closedLoop;
+            const intent=command.action==='ask' && typeof command.intent==='string'?command.intent.trim():'';
+            const stop=/^(?:stop|cancel|停止|取消)[。.!！]?$/i.test(intent);
+            let proc=null;
+            if (loop && intent && intent.length<=240 && !stop) proc=loop.begin({kind:'query',origin:'canvas',goal:intent});
+            let result;
+            try { result=await space.command(command); }
+            catch (err) { if (proc) loop.complete(proc.id,{status:'blocked',summary:err.message}); throw err; }
+            if (command.action==='access') {
               control.exports.record('local-source',command.allowed?'granted':'revoked',{id:command.id});
+              if (loop && !command.allowed && typeof command.id==='string')
+                loop.invalidateSource(command.id,'source_revoked');
+            }
+            if (proc) {
+              const refs=[];
+              for (const section of result.surface?.sections||[]) for (const item of section.items||[]) {
+                if (!item.id || !item.hash || String(item.id).startsWith('web-')) continue;
+                refs.push({kind:section.type==='media'?'document':'document',sourceId:item.id,
+                  name:item.name||item.source||item.label||'',hash:item.hash,line:item.line||0,
+                  label:(item.label||item.title||item.name||'').slice(0,120)});
+                if (item.mediaId && item.mediaId!==item.id)
+                  refs.push({kind:'media',sourceId:item.mediaId,name:item.source||item.name||'',
+                    hash:item.hash,line:0,label:(item.label||item.title||'').slice(0,120)});
+              }
+              loop.refs(proc.id,refs);
+              loop.complete(proc.id,{status:'completed',
+                summary:`${result.surface?.sections?.length||0} 个区块 · ${refs.length} 条依据`,
+                output:{type:'query',surfaceId:result.version??null,title:result.surface?.title||''}});
+              result.processId=proc.id;
+            }
             return sendJson(res,200,result);
           }
           return sendJson(res,404,{error:'当前为隔离的内容空间'});
@@ -364,8 +530,8 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
       res.writeHead(200, { 'content-type': MIME[path.extname(abs).toLowerCase()] || 'application/octet-stream' });
       if (system && abs.endsWith('.html')) {
         const html=fs.readFileSync(abs,'utf8');
-        return res.end(html.replace(/<\/body>|<\/html>/i,
-          `<link rel="stylesheet" href="/dock.css"><script type="module" src="/dock.js${desktop?'?desktop':''}"></script>$&`));
+      return res.end(html.replace(/<\/body>|<\/html>/i,
+        `<link rel="stylesheet" href="/system.css"><link rel="stylesheet" href="/dock.css"><script type="module" src="/dock.js${desktop?'?desktop':''}"></script>$&`));
       }
       fs.createReadStream(abs).pipe(res);
       return;

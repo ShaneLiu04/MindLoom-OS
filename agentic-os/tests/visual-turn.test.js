@@ -19,6 +19,19 @@ test('image and text use an explicit snapshot, never a file path or an automatic
   await assert.rejects(turn.ask('海边的灯塔'),/授权/);
 });
 
+test('in-memory region images use the same explicit snapshot boundary',async()=>{
+  const bytes=Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,1,2,3]);
+  const turn=new VisualTurn(async()=>({score:.5,labels:['区域']}));
+  const selected=turn.selectBytes(bytes,'局部画面 11×1');
+  assert.equal(selected.name,'局部画面 11×1');
+  assert.match(selected.image,/^data:image\/png;base64,/);
+  assert.deepEqual(await turn.ask('区域描述'),{score:.5,labels:['区域']});
+  assert.throws(()=>turn.selectBytes(Buffer.from([1,2,3,4,5,6,7,8])),/格式/);
+  assert.throws(()=>turn.selectBytes(Buffer.alloc(4194305)),/4 MiB/);
+  turn.clear();
+  await assert.rejects(turn.ask('区域描述'),/图片/);
+});
+
 test('newer visual requests supersede old inference; revocation invalidates both',async()=>{
   const jobs=[];
   const turn=new VisualTurn((bytes,text,signal)=>{

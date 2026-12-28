@@ -10,6 +10,9 @@ import {Canvas} from '../server/canvas.js';
 import {WorkBoard} from '../server/board.js';
 
 const pack=JSON.parse(fs.readFileSync(new URL('../public/quality.autos.json',import.meta.url)));
+const groups=JSON.parse(fs.readFileSync(new URL('../../sdk/examples/quality-groups.autos.json',import.meta.url)));
+const sorted=JSON.parse(fs.readFileSync(new URL('../../sdk/examples/quality-sorted.autos.json',import.meta.url)));
+const metrics=fs.readFileSync(new URL('../../sdk/examples/metrics.csv',import.meta.url),'utf8');
 const csv='项目,日期,首条命中率(%)\n星舟,2026-07,71.5\n星舟,2026-08,82.5\n云帆,2026-09,75\n';
 test('speech extension accepts only recognized utterances and keeps original timing',()=>{
   const manifest=JSON.parse(fs.readFileSync(new URL('../../sdk/examples/interview.autos.json',import.meta.url)));
@@ -32,6 +35,66 @@ test('SDK: validated table parsing, evidence rows, alternate view and bounded da
   assert.throws(()=>run(pack,'不相关'));
   assert.throws(()=>run(pack,csv.replace('71.5','')));
   assert.throws(()=>run(pack,csv.replace('71.5','12ms')));
+});
+
+test('API 2 requires explicit read-only boundaries and rejects unsupported versions',()=>{
+  assert.equal(validate(groups).api,2);
+  const {group,...withoutGroup}=groups;
+  for (const bad of [
+    {...groups,permissions:[]},
+    {...groups,permissions:['snapshot.read','snapshot.read']},
+    {...groups,permissions:['snapshot.read','snapshot.write']},
+    {...groups,sideEffect:'write'},
+    {...groups,api:3},
+    {...groups,script:'alert()'},
+    {...groups,view:'table'},
+    {...withoutGroup,view:'summary'},
+    {...groups,group:{by:['指标'],aggregate:'count'}},
+    {...groups,group:{by:['项目'],aggregate:'median'}},
+    {...groups,order:'run'},
+    {...groups,group:null},
+    {...groups,input:'lines',labels:[],view:'list',unit:'',filter:{contains:'x'}}
+  ]) assert.throws(()=>validate(bad));
+});
+
+test('API 2 grouped summaries aggregate matched rows and keep evidence lines',()=>{
+  const result=run(groups,metrics);
+  assert.equal(result.api,2);
+  assert.deepEqual(result.permissions,['snapshot.read']);
+  assert.equal(result.sideEffect,'none');
+  assert.equal(result.provider,'builtin.declarative');
+  assert.equal(result.operation.type,'threshold');
+  assert.equal(result.total,7);
+  assert.equal(result.groups,2);
+  assert.equal(result.view,'summary');
+  assert.deepEqual(result.rows.map(row=>[row.label,row.value,row.count]),
+    [['星舟',5,5],['云帆',2,2]]);
+  assert.deepEqual(result.rows[0].lines,[2,3,4,5,6]);
+  assert.deepEqual(result.rows[1].lines,[9,10]);
+  assert.equal(result.rows[0].unit,undefined);
+  const aggregate=(kind,unit)=>run({...groups,unit,group:{by:['项目'],aggregate:kind}},metrics).rows;
+  const xingzhou=rows=>rows.find(row=>row.label==='星舟');
+  assert.equal(xingzhou(aggregate('sum','%')).value,342.5);
+  assert.equal(xingzhou(aggregate('avg','%')).value,68.5);
+  assert.equal(xingzhou(aggregate('min','%')).value,58.4);
+  assert.equal(xingzhou(aggregate('max','%')).value,78.6);
+  assert.equal(run({...groups,order:'file',group:{by:['项目'],aggregate:'count'}},metrics)
+    .rows.map(row=>row.label).join(','),'星舟,云帆');
+});
+
+test('API 2 value ordering preserves file order as an explicit option',()=>{
+  const asc=run(sorted,metrics);
+  assert.equal(asc.provider,'builtin.declarative');
+  assert.equal(asc.total,7);
+  assert.equal(asc.rows.length,7);
+  assert.deepEqual(asc.rows.map(row=>row.value),[58.4,64.2,69.8,71.5,73.2,78.6,78.9]);
+  assert.equal(asc.rows[0].line,2);
+  const desc=run({...sorted,order:'value-desc'},metrics);
+  assert.equal(desc.rows[0].value,78.9);
+  assert.equal(desc.rows[0].line,10);
+  const file=run({...sorted,order:'file'},metrics);
+  assert.equal(file.rows[0].line,2);
+  assert.throws(()=>run(sorted,'不相关表'),/第 2 行|表头|列数/);
 });
 
 async function fixture(t) {
@@ -124,6 +187,36 @@ test('external package: changed data raises a notice and cannot silently reactiv
   await assert.rejects(command('run'));
   await command('uninstall');
   assert.equal(sdk.notices(),0);
+});
+
+test('API 2 summary capabilities use the same grant, preview, pin and revocation lifecycle',async t=>{
+  const {send,board,space}=await fixture(t);
+  const installed=await send({action:'install',manifest:groups,confirm:true});
+  const {id,revision}=installed.extensions[0];
+  const capability=installed.extensions[0].capability;
+  assert.equal(capability.provider,'builtin.declarative');
+  assert.equal(capability.api,2);
+  assert.deepEqual(capability.permissions,['snapshot.read']);
+  assert.equal(capability.sideEffect,'none');
+  assert.equal(capability.cancelable,true);
+  assert.deepEqual(capability.undo,['revoke','uninstall']);
+  const source=installed.sources.find(s=>s.name==='回归.csv');
+  const command=(action,extra={})=>send({action,id,revision,confirm:true,...extra});
+  await command('grant',{source:source.id,hash:source.hash});
+  const {preview}=await command('run');
+  assert.equal(preview.view,'summary');
+  assert.equal(preview.provider,'builtin.declarative');
+  assert.equal(preview.groups,2);
+  assert.equal(preview.total,2);
+  await command('pin',{token:preview.token});
+  const card=(await board.request()).cards[0];
+  assert.equal(card.type,'extension');
+  assert.equal(card.view,'summary');
+  assert.deepEqual(card.rows.map(row=>row.label),['星舟','云帆']);
+  await space.command({action:'access',id:source.id,allowed:false});
+  assert.equal((await board.request()).cards[0].type,'unavailable');
+  await command('revoke');
+  assert.equal((await send()).extensions[0].status,'disabled');
 });
 
 test('failed pins leave no partial publication',async t=>{

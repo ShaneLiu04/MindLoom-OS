@@ -61,6 +61,53 @@ test('routes are local, grounded and never silently fall back to an agent', asyn
   await assert.rejects(ctx.run('分析预算并上传'), /不支持/);
 });
 
+test('spoken Chinese budget numbers and no-space dictation commands stay local', async () => {
+  const ctx=new DesktopContext();
+  ctx.select(example('杭州'));
+  assert.match((await ctx.preview('分析预算上限三千元')).summary,/3,400.*超出 400/);
+  assert.match((await ctx.preview('查找龙井')).lines[0],/龙井/);
+  await ctx.run('分析预算上限三千元');
+  assert.match((await ctx.run('改成三千六百')).summary,/剩余 200/);
+  assert.match((await ctx.run('分析预算上限3000元')).summary,/超出 400/);
+  assert.match((await ctx.run('改成3600')).summary,/剩余 200/);
+  assert.match((await ctx.preview('Budget limit 3,000')).summary,/超出 400/);
+  await ctx.run('Budget Limit 3,000');
+  assert.match((await ctx.run('Make that $3,600')).summary,/剩余 200/);
+  await assert.rejects(ctx.run('分析预算上限零元'),/不支持/);
+});
+
+test('speculative preview is read-only, keeps recent context and never clears the grant', async () => {
+  let now=1000;
+  const ctx=new DesktopContext(()=>now);
+  await assert.rejects(ctx.preview('查找 龙井'),{code:'NO_GRANT'});
+  ctx.select(example('杭州'));
+  const early=await ctx.preview('查找 龙井');
+  assert.equal(early.preview,true);
+  assert.equal(early.capability,'file.find');
+  assert.match(early.lines[0],/龙井/);
+  await assert.rejects(ctx.preview('停止'),{code:'PREVIEW_SKIP'});
+  assert.equal(ctx.commands().length,3);
+  await assert.rejects(ctx.run('改查 运河'),/不支持/);
+  await ctx.run('查找 龙井');
+  const preview=await ctx.preview('改查 运河');
+  assert.match(preview.lines[0],/运河/);
+  assert.match((await ctx.run('改查 断桥')).lines[0],/断桥/);
+  now+=16000;
+  await assert.rejects(ctx.preview('改查 运河'),/不支持|无法/);
+});
+
+test('abort cancels an in-flight local operation without clearing the source grant', async () => {
+  const gate=Promise.withResolvers();
+  const registry={commands:()=>['still-granted'],resolve:()=>({provider:{id:'test.read',label:'Read',level:'L1',
+    execute:()=>gate.promise},mode:'x',state:null})};
+  const ctx=new DesktopContext(()=>1000,registry);
+  ctx.select(example('杭州'));
+  const pending=ctx.preview('查找 龙井');
+  ctx.abort('已停止当前核查');
+  await assert.rejects(pending,/已停止当前核查/);
+  assert.deepEqual(ctx.commands(),['still-granted']);
+});
+
 test('conflicting or invalid global accelerator falls back; full conflict is visible', () => {
   const tried = [];
   const keys = {register(key) {
