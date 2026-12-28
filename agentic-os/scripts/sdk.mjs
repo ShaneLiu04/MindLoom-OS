@@ -11,7 +11,10 @@ try {
   if (!file || extra.length || !(action==='validate'&&!sample || action==='run'&&sample))
     throw Error('Usage: node scripts/sdk.mjs validate manifest.json | run manifest.json sample.csv');
   const pack=validate(JSON.parse(read(file,16384)));
-  if (action==='validate') console.log(`${pack.id}@${pack.version}: API ${pack.api}, ${pack.permission}, ${pack.view}`);
+  if (action==='validate') {
+    const permissions=pack.api===2?pack.permissions.join(','):pack.permission;
+    console.log(`${pack.id}@${pack.version}: API ${pack.api}, ${permissions}, ${pack.view}, sideEffect=${pack.sideEffect??'none'}, provider=builtin.declarative`);
+  }
   else {
     const data=read(sample,1048576);
     console.log(JSON.stringify(run(pack,pack.input==='speech'?JSON.parse(data):data),null,2));

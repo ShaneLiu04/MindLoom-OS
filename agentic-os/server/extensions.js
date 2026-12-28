@@ -1,5 +1,5 @@
 import {randomUUID,createHash} from 'node:crypto';
-import {validate,run} from './extension-kit.js';
+import {validate,run,PROVIDER} from './extension-kit.js';
 import {WorkspaceError} from './workspace.js';
 import {tx} from './db.js';
 
@@ -66,7 +66,11 @@ export class Extensions {
     const extensions=this.entries().map(({id,manifest,revision,source,digest,pinned})=>{
       const doc=sources.get(source);
       const status=!source?'disabled':doc?.hash===digest?'ready':'changed';
-      return {id,manifest,revision,status,pinned:!!pinned&&status==='ready',source:doc||null};
+      return {id,manifest,revision,status,pinned:!!pinned&&status==='ready',source:doc||null,
+        capability:{provider:PROVIDER,api:manifest.api,
+          permissions:manifest.api===2?manifest.permissions:[manifest.permission],
+          sideEffect:'none',cancelable:true,undo:['revoke','uninstall'],
+          limits:{inputBytes:1048576,rows:10000,displayed:60}}};
     });
     return {extensions,sources:[...sources.values()]};
   }

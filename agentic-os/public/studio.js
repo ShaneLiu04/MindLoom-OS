@@ -4,8 +4,9 @@ const $ = id => document.getElementById(id);
 const editor = $('editor');
 const article = document.querySelector('article');
 const labels = {
-  control: ['Controls', '控制中心'],
-  studio: ['Studio', '创作室'], back: ['← Canvas', '← 画布'], undo: ['↶ Undo', '↶ 撤销'],
+  control: ['Control center', '控制中心'],
+  studio: ['Studio', '创作室'], back: ['← Search sources', '← 检索资料'],
+  board: ['Work board', '工作画布'], undo: ['↶ Undo', '↶ 撤销'],
   export: ['Export ▾', '导出 ▾'], drafts: ['Rediscovered', '重新发现的草稿'], tools: ['Style & sources', '风格与素材'],
   outline: ['Outline', '文章大纲'], save: ['Save edits', '保存修改'], original: ['Original', '原文'],
   body: ['Section text', '章节正文'], proposal: ['Proposal · editable', '提案 · 可编辑'],

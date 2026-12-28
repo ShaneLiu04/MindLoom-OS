@@ -1,0 +1,100 @@
+/* One visual system for system pages: shared tokens, chrome and hierarchy. */
+:root{
+  --autos-accent:#79f4d8;
+  --autos-ink:#f0f8ff;
+  --autos-dim:#a7bdd1;
+  --autos-line:#accfeb2a;
+  --autos-panel:#0e2239;
+  --autos-panel-2:#123049;
+  --autos-warm:#ffc59b;
+  --autos-danger:#ff9d7e;
+}
+body > header{
+  min-height:64px;
+  display:flex;
+  align-items:center;
+  gap:16px;
+  padding:0 clamp(16px,3.2vw,34px);
+  background:#081829eb;
+  color:var(--autos-ink);
+  border-bottom:1px solid var(--autos-line);
+}
+body > header a,
+body > header button{color:#c6dcee}
+body > header .brand,
+body > header > strong:first-child,
+body > header > a:first-child:not([data-autos-route]){
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin-right:auto;
+  padding:0;
+  color:var(--autos-ink);
+  background:none;
+  border:0;
+  font-size:20px;
+  font-weight:650;
+  letter-spacing:-.3px;
+  text-decoration:none;
+}
+body > header .brand svg,
+body > header > a:first-child:not([data-autos-route]) svg{width:26px;height:24px;color:var(--autos-accent)}
+body > header .brand i,
+body > header > a:first-child:not([data-autos-route]) i{width:24px;height:22px;background:var(--autos-accent)}
+body > header span,
+body > header small{color:var(--autos-dim)}
+body > header small{margin-left:0}
+body > header a[data-autos-route]:not(.brand){
+  color:#c6dcee;
+  font-size:13px;
+  font-weight:500;
+  text-decoration:none;
+  padding:6px 9px;
+  border:0;
+  border-radius:8px;
+  white-space:nowrap;
+}
+body > header a[data-autos-route]:not(.brand):hover{color:var(--autos-accent);background:#153247}
+body > header button:not(#autos-commands):hover{color:var(--autos-accent)}
+:focus-visible{outline:2px solid var(--autos-accent);outline-offset:2px}
+.autos-page-head{
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:12px 18px;
+  flex-wrap:wrap;
+}
+.autos-page-head > div:first-child{margin-right:auto;min-width:0}
+.autos-page-head > div > small,
+.autos-page-head .autos-kicker,
+.autos-page-head > div > label{
+  display:block;
+  margin:0;
+  color:var(--autos-accent);
+  font:650 11.5px/1.45 "Segoe UI","Microsoft YaHei",sans-serif;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+}
+.autos-page-head h1{
+  margin:5px 0 0;
+  color:var(--autos-ink);
+  font-size:clamp(26px,2.6vw,32px);
+  font-weight:650;
+  line-height:1.15;
+  letter-spacing:-.02em;
+}
+button.primary,
+button.primary:hover:not(:disabled){
+  background:var(--autos-accent);
+  border-color:var(--autos-accent);
+  color:#062d31;
+  font-weight:650;
+}
+html[data-autos-page="tasks"] .autos-page-head h1{color:#16324f}
+html[data-autos-page="tasks"] .autos-page-head > div > label{color:#0f6b63}
+html[data-autos-page="tasks"] .autos-page-head > div:first-child{margin-right:auto}
+@media(max-width:760px){
+  body > header{gap:10px;padding:0 14px;flex-wrap:wrap;min-height:58px}
+  .autos-page-head{align-items:flex-start}
+  .autos-page-head h1{font-size:25px}
+}
