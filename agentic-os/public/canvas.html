@@ -20,14 +20,15 @@
     <g id="waves" fill="none" stroke="url(#aurora)"></g>
   </svg>
   <header>
-    <a href="http://127.0.0.1:7663/" title="打开 A03 工作台（需启动任务服务）" aria-label="AutOS · 打开工作台">
+    <a class="brand" href="/" title="AutOS 首页" aria-label="AutOS · 首页">
       <svg viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" d="M0 26 13 2h6L6 26zM14 26l7-13 10 13h-7l-3-4-2 4z"/></svg>
       AutOS
     </a>
     <span id="sync" role="status">正在连接</span>
-    <button id="board" hidden>工作画布</button>
-    <button id="control" title="授权、缓存和操作记录">控制中心</button>
-    <button id="studio" title="打开创作室 · Continue writing">Studio ↗</button>
+    <button id="board" data-autos-route="board" hidden>工作画布</button>
+    <button id="control" data-autos-route="control" title="授权、缓存和操作记录">控制中心</button>
+    <button id="loop" data-autos-route="loop" title="意图、来源与失效记录">闭环进程</button>
+    <button id="studio" data-autos-route="studio" title="打开创作室 · Continue writing">创作室</button>
     <button id="clips" hidden>已引用 0</button>
     <button id="folders" aria-haspopup="dialog">语义目录 <span id="folderCount">0</span></button>
     <button id="sources" aria-haspopup="dialog">
@@ -41,7 +42,7 @@
       <p>此刻，你想完成什么？</p>
     </div>
     <div id="surface" hidden>
-      <div class="heading">
+      <div class="heading autos-page-head">
         <div><small id="context"></small><h1 id="title"></h1></div>
         <button id="pin">＋ 固定为语义目录</button>
         <button id="export" hidden>下载可编辑 PPTX</button>

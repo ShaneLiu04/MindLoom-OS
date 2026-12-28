@@ -1,4 +1,6 @@
 import {extensionView} from './extension-view.js';
+import {resolve} from './workspace-entry.js';
+import {takeBoardDraft} from './handoff.js';
 const $=id=>document.getElementById(id);
 const labels={note:'本地笔记',extension:'扩展能力',document:'文档',trend:'指标',media:'引用片段',task:'后台任务',unavailable:'引用失效'};
 const phases={queued:'排队中',planning:'规划中',waiting:'等待审批',approved:'已批准',running:'执行中',
@@ -392,6 +394,17 @@ function render(next) {
   }
   document.body.classList.toggle('offline',!next);
   if (next) $('status').textContent=`${cards.length} / 24 张卡片 · 本地版本 ${next.version} · 引用按当前授权核验`;
+  if (draftPending && next) {
+    draftPending=false;
+    const text=takeBoardDraft();
+    if (text) {
+      edit();
+      $('body').value=text;
+      $('notice').textContent='来自文本交接，尚未保存。确认保存后写入本地笔记。';
+    } else {
+      $('feedback').textContent='文本交接已过期，请重新选择文字。';
+    }
+  }
 }
 async function sync(command) {
   if (busy || (!command && (request||planning||dragging))) return;
@@ -460,8 +473,14 @@ $('accept').onclick=()=>{if(proposal) sync(proposal);};
 $('dismiss').onclick=()=>$('proposal').close();
 $('compose').onsubmit=e=>{
   e.preventDefault();
-  if (planning) stopPlanning();
-  else compose($('intent').value.trim());
+  if (planning) return stopPlanning();
+  const value=$('intent').value.trim();
+  const target=resolve(value);
+  if (target && !(target.kind==='destination' && target.href===location.pathname)) {
+    location.assign(target.href);
+    return;
+  }
+  compose(value);
 };
 $('sample').onclick=()=>{
   $('intent').value=$('sample').textContent;
@@ -480,6 +499,8 @@ $('search').oninput=choices;
 $('reload').onclick=()=>sync();
 document.addEventListener('visibilitychange',()=>{if (!document.hidden) sync();});
 setInterval(()=>{if (!document.hidden) sync();},5000);
+let draftPending=location.hash==='#draft=1';
+if (draftPending) history.replaceState(null,'',location.pathname);
 if (window.boardInbox) {
   window.boardInbox.receive(text=>{
     edit();

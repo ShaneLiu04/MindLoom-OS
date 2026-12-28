@@ -120,11 +120,8 @@ async function request(command) {
     } : {});
     profile=response.headers.get('x-autos-profile') || profile;
     if (profile==='autos_system') {
-      const links=document.querySelectorAll('header a');
-      links[0].href='/canvas.html';
-      links[0].title='意图画布';
-      links[2].href='/';
-      links[2].textContent='返回桌面';
+      document.querySelector('#home-link').hidden=false;
+      document.querySelector('header .brand').title='首页';
     }
     const result = await response.json();
     if (!response.ok) {

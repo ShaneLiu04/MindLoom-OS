@@ -1,3 +1,4 @@
+import {handoffActions,handoffHref} from './handoff.js';
 const $=id=>document.getElementById(id);
 const names={voice:'本地听写',vision:'前台图文核对',writing:'文稿生成',query:'意图检索',index:'媒体索引',match:'画面匹配',
   start:'开始',finish:'结束',yield:'让行',defer:'延后',resume:'恢复',reclaim:'回收后台进程',failed:'匹配失败',split:'分阶段加载语音模型',
@@ -118,6 +119,10 @@ function drawMatches(data) {
       player.play().catch(()=>{$('message').textContent='无法播放，请核对来源版本。';});
     }));
     else actions.append(el('span','仅添加引用，不改原件'));
+    for (const action of handoffActions(item.text||'')) {
+      const href=handoffHref(action.id,item.text);
+      if (href) actions.append(button(action.label,()=>location.assign(href)));
+    }
     actions.append(button('忽略',()=>sync({action:'reject',id:item.id})),
       button('批准加入工作画布',()=>sync({action:'approve',id:item.id,confirm:true}),'primary'));
     card.append(el('h3',`${item.query}　/　${range}`),evidence,actions);

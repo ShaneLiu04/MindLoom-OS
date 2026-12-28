@@ -3,6 +3,7 @@
 body,h1,h2,p {margin:0}
 header,nav,#files,#tools,form,h2,strong {display:flex;align-items:center;gap:14px}
 header {height:60px;padding:0 4vw;background:#fff;border-bottom:1px solid #dfe6ed}
+header .brand {display:flex;align-items:center;gap:9px;margin-right:0;border:0;padding:0;color:#162f47;font-size:23px;font-weight:650;letter-spacing:-1px;text-decoration:none}
 strong {font-size:23px;letter-spacing:-1px;gap:9px}
 i {width:28px;height:26px;background:#1862e2;clip-path:polygon(0 100%,40% 0,60% 0,100% 100%,72% 100%,50% 41%,28% 100%)}
 header span,small,nav,#tools,button,a,#message {font-size:14px;color:#526980}
