@@ -1,7 +1,7 @@
 body:has(#autos-dock){margin-left:76px}
 #autos-dock{position:fixed;inset:0 auto 0 0;width:76px;background:#091727f5;border-right:1px solid #83bbce33;z-index:1500;display:flex;flex-direction:column;align-items:center;gap:5px;padding:14px 7px;overflow-y:auto;font:13px/1.4 "Microsoft YaHei",sans-serif;box-sizing:border-box}
-#autos-dock a{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;flex:1 0 48px;max-height:70px;width:62px;padding:5px 0;border-radius:13px;color:#aec5da;text-decoration:none;text-align:center;line-height:1.12;font-size:12px}
-#autos-dock svg{height:21px;width:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#autos-dock a{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;flex:1 0 48px;max-height:70px;width:62px;padding:5px 0;margin:0;border:0;border-radius:13px;color:#aec5da;background:transparent;box-shadow:none;min-width:0;text-decoration:none;text-align:center;line-height:1.12;font-size:12px;font-weight:500;letter-spacing:0}
+#autos-dock svg{position:static;right:auto;bottom:auto;z-index:auto;mask-image:none;height:21px;width:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #autos-dock a:hover,#autos-dock a[aria-current]{background:#163d48;color:#78efd4}
 #autos-dock a:last-child{margin-top:auto}
 #autos-commands{padding:6px 9px;white-space:nowrap;border:1px solid #86ddce55;background:#16334a;border-radius:8px;color:#9df2dd;font:600 12px "Segoe UI",sans-serif;cursor:pointer}
@@ -15,7 +15,13 @@ body:has(#autos-dock){margin-left:76px}
 #autos-palette button span:last-child{font-size:12px;color:#91d8ce;white-space:nowrap}
 #autos-palette button:hover,#autos-palette button[aria-current=true]{background:#194653}
 #autos-palette>p{font-size:12px;color:#afc7dc;margin:12px 12px 2px}
-body:has(#autos-dock) header:has(~main #entry)>a:not(.brand){display:none}
+body:has(#autos-dock) header [data-autos-route]:not(.brand){display:none}
 body.presenting #autos-dock{display:none}
 body.presenting:has(#autos-dock){margin-left:0}
-@media(max-width:850px){body:has(#autos-dock){margin-left:0}#autos-dock{display:none}body:has(#autos-dock) header:has(~main #entry)>a:not(.brand){display:inline}}
+#autos-handoff{position:fixed;z-index:1600;display:flex;align-items:center;gap:6px;max-width:min(720px,92vw);padding:7px 8px 7px 12px;border-radius:12px;background:#0e2338f5;color:#effaff;border:1px solid #6fe6d166;box-shadow:0 16px 48px #020a16aa;font:13px/1.35 "Segoe UI","Microsoft YaHei",sans-serif}
+#autos-handoff[hidden]{display:none}
+#autos-handoff .autos-handoff-text{max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a7bdd1;padding-right:4px}
+#autos-handoff button{border:1px solid #7ee8d44d;background:#15394a;color:#bdf8ea;border-radius:8px;padding:5px 9px;font:inherit;cursor:pointer;white-space:nowrap}
+#autos-handoff button:hover{background:#1f5564;color:white}
+#autos-handoff .autos-handoff-close{background:none;border-color:transparent;color:#a7bdd1;padding:4px 6px;font-size:15px}
+@media(max-width:850px){body:has(#autos-dock){margin-left:0}#autos-dock{display:none}body:has(#autos-dock) header [data-autos-route]:not(.brand){display:inline}}

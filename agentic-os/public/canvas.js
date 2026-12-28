@@ -1,4 +1,5 @@
 import {media,disposeMedia} from './media.js';
+import {resolve} from './workspace-entry.js';
 const $ = selector => document.querySelector(selector);
 const input = $('#intent');
 const detail = $('#detail');
@@ -45,7 +46,7 @@ async function api(path, options) {
   if (profile==='autos_system') {
     $('#board').hidden=false;
     $('header a').href='/';
-    $('header a').title='AutOS Home';
+    $('header a').title='首页';
   }
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || '无法读取工作空间');
@@ -329,6 +330,7 @@ document.addEventListener('keydown',event=>{
 $('#studio').onclick=()=>location.assign('/studio.html');
 $('#board').onclick=()=>location.assign('/board.html');
 $('#control').onclick=()=>location.assign('/control.html');
+$('#loop').onclick=()=>location.assign('/loop.html');
 $('#sources').onclick = () => {
   $('#accessError').textContent = '';
   access.showModal();
@@ -404,11 +406,13 @@ $('#dictate').onclick = async () => {
 $('form').onsubmit = event => {
   event.preventDefault();
   if (recognition) return recognition.stop();
-  if (/^(?:打开创作室|咔哒一下|找回草稿|继续写作|open studio|resume writing)$/i.test(input.value.trim())) {
-    location.assign('/studio.html');
+  const value = input.value.trim();
+  const target = resolve(value);
+  if (target && !(target.kind === 'destination' && target.href === location.pathname)) {
+    location.assign(target.href);
     return;
   }
-  if (input.value.trim()) update({action: 'ask', intent: input.value.trim()});
+  if (value) update({action: 'ask', intent: value});
 };
 for (const button of $('#presets').children) {
   button.onclick = () => update({action: 'ask', intent: button.textContent});

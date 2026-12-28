@@ -13,7 +13,10 @@ function button(title,fn,id,primary=false) {
 function explain(m) {
   const f=m.filter;
   const rule=['lines','speech'].includes(m.input)?`包含「${f.contains}」`:`${f.column} ${{lt:'<',gt:'>',eq:'='}[f.operator]} ${f.value}`;
-  return `指令：${m.command}\n输入：${m.input} · ${rule}\n视图：${m.view} · ${m.trigger==='manual'?'手动执行':'失效提醒'}\n权限：仅读取用户确认的一个文件版本`;
+  const group=m.group?`\n分组：按 ${m.group.by.join('、')} 聚合 ${m.group.aggregate}${m.order?` · 排序 ${m.order}`:''}`:
+    (m.order?`\n排序：${m.order}`:'');
+  const perms=Array.isArray(m.permissions)?m.permissions.join(', '):m.permission;
+  return `指令：${m.command}\nAPI：${m.api} · 提供者：builtin.declarative\n输入：${m.input} · ${rule}${group}\n视图：${m.view} · ${m.trigger==='manual'?'手动执行':'失效提醒'}\n权限：仅读取用户确认的一个文件版本（${perms}）\n副作用：无（sideEffect: none）· 撤权或卸载后引用失效\n上限：1 MiB / 10,000 行 / 展示 60 行`;
 }
 function confirmAction(title,scope,body) {
   pending=body;
@@ -50,7 +53,8 @@ function render() {
   top.className='row';
   top.append(el('h2',m.title),el('small',m.id+' · '+m.version),
     button('卸载',()=>confirmAction('卸载能力？','删除能力声明并撤销权限。已有画布引用将失效。',command('uninstall',{confirm:true})),'uninstall'));
-  surface.append(top,el('pre',explain(m)));
+  surface.append(top,el('pre',explain(m)),
+    el('p',`状态：只读 · 可取消 · 可撤销 · 提供者 ${current.capability.provider}`));
   if (current.status!=='ready') {
     if (current.status==='changed') surface.append(el('p','资料已变化，原授权已失效。请重新核对版本。'));
     const picker=el('select');
