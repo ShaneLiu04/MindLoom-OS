@@ -65,6 +65,42 @@ python -m venv .venv
 
 ## 产品演示
 
+全部实录采用同一套画面：1280×720、`AutOS / <演示>` 页脚、英文解说与一致的指针/点击标记。资料均为隔离样本；文件选择器可能省略、等待时间已压缩，属于工作流演示，不是速度或准确率基准。
+
+| 演示 | 里程碑 | 内容 | 运行环境 | 观看 | 复现 |
+| --- | --- | --- | --- | --- | --- |
+| 工作区编辑 | A01 | 预览、确认、撤销与重启恢复 | Chrome | [GIF](docs/demos/01-workspace.gif) | [脚本](scripts/demos/01-workspace.py) |
+| Windows 面板 | A02 | 全局快捷键、单文件授权与 15 秒内纠正 | Windows + Electron | [GIF](docs/demos/02-intent.gif) | [脚本](scripts/demos/02-intent.py) |
+| 后台审批 | A03 | 关闭所有窗口，Java 工作者规划并等待审批 | Java Craft 运行时 | [GIF](docs/demos/03-tasks.gif) | [脚本](scripts/demos/03-tasks.py) |
+| 多源资料 | A04 | 多源画布、原文行核对与 CSV 实时更新 | Chrome | [GIF](docs/demos/04-sources.gif) | [脚本](scripts/demos/04-sources.py) |
+| 生成汇报 | A04 | 固定查询、切换项目并导出可编辑 PPTX | Chrome | [GIF](docs/demos/04-brief.gif) | [脚本](scripts/demos/04-sources.py) |
+| 媒体检索 | A05 | 本地 CLIP + Whisper 检索照片、视频与语音 | Chrome + 本地模型 | [GIF](docs/demos/05-media.gif) | [脚本](scripts/demos/05-media.py) |
+| 媒体证据汇报 | A05 | 图片、片段与图表进入 PPTX，撤权后失效 | Chrome + 本地模型 | [GIF](docs/demos/05-evidence.gif) | [脚本](scripts/demos/05-media.py) |
+| 视频到 Word | A06 | 带时间码的转写与关键帧写入 DOCX | Chrome + 本地模型 | [GIF](docs/demos/06-clip.gif) | [脚本](scripts/demos/06-clip.py) |
+| 创作室写作 | A06 | 本地 Qwen 续写、单句改写与撤销 | Chrome + 写作模型 | [GIF](docs/demos/06-writing.gif) | [脚本](scripts/demos/06-studio.py) |
+| 创作室素材 | A06 | 重启恢复、插图编排与 DOCX/Markdown 导出 | Chrome + 写作模型 | [GIF](docs/demos/06-sources.gif) | [脚本](scripts/demos/06-studio.py) |
+| 证据与时间 | A12–13 | 更正影响、只读历史回看与追加判断 | Chrome | [GIF](docs/demos/12-13-history.gif) | [脚本](scripts/demos/12-13-history.py) |
+| 工作画布 | A15 | 复盘转汇报、拖拽缩放、重启与单行更新 | Chrome | [GIF](docs/demos/15-board.gif) | [脚本](scripts/demos/15-board.py) |
+| 持续意图 | A16–17 | 关窗后阈值触发、重启复核与决定记录 | Chrome | [GIF](docs/demos/16-17-goals.gif) | [脚本](scripts/demos/16-17-goals.py) |
+| 主动发现 | A18–20 | 目录订阅、树林片段、同期语音与入板审批 | Chrome + 本地模型 | [GIF](docs/demos/18-20-activity.gif) | [脚本](scripts/demos/18-20-activity.py) |
+| 图文语音 | A21 | 核对语音描述后本地匹配图片 | Electron + ASR/CLIP | [GIF](docs/demos/21-visual.gif) | [脚本](scripts/demos/21-visual.py) |
+| 原生桌面 | A21–22 | 能力安装、授权、调用、重启与撤销 | Electron | [GIF](docs/demos/21-22-native.gif) | [脚本](scripts/demos/21-22-native.py) |
+| 统一操作语言 | P0 | 命令目录、已核对文字交接、画布草稿与画面线索 | Chrome | [GIF](docs/demos/23-unified.gif) | [脚本](scripts/demos/23-unified.py) |
+| 双工语音 | A11 | 说话中只读核查与口头纠正 | Electron + 本地 ASR | [GIF](docs/demos/24-duplex.gif) | [脚本](scripts/demos/24-duplex.py) |
+| 能力 SDK 2 | A22 | 显式权限、分组摘要、固定与撤销级联 | Chrome | [GIF](docs/demos/25-capabilities.gif) | [脚本](scripts/demos/25-capabilities.py) |
+| 流式感知与局部画面 | A11 | 常驻 SenseVoice partial、可选本地朗读与局部画面 OCR | Electron + 本地 ASR/OCR | [GIF](docs/demos/26-perception.gif) | [脚本](scripts/demos/26-perception.py) |
+| 闭环进程 | IntentProcess | 查询、能力、持续意图、检查点与订阅进程，一次撤权级联失效 | Chrome | [GIF](docs/demos/27-closed-loop.gif) | [脚本](scripts/demos/27-closed-loop.py) |
+
+† 后台审批需要另行构建的 Java Craft 后端。脚本已保留；GIF 沿用较早的画面并统一了页脚格式。
+
+### 把已核对文字交给下一步
+
+![选中一条证据原文，以未保存草稿交给工作画布，再把同一段文字用作画面线索](docs/demos/23-unified.gif)
+
+左侧 dock、页头、`Ctrl+K` 面板和各页输入框共用一套命令名称。选中一条证据、转写或已保存笔记时，同一组操作提供 **查找资料**、**作为画面线索** 和 **送到工作画布**。工作画布在当前会话中打开未保存草稿，确认保存后才写入笔记。主动发现只预填画面线索，目录、关联文档与授权仍分别确认。全局面板在听写、临时选区或图片描述核对后也给出同样的下一步操作。
+
+[操作语言与文字交接](docs/roadmap.md#unified-command-language-and-handoffs) · [复现录制](scripts/demos/23-unified.py)
+
 ### 让系统持续关注一项指标
 
 输入 `持续关注星舟项目首条命中率低于90%`。内置资料的最新值是 86.4%，确认后会立即生成一份草稿。目标绑定具体来源、阈值、期限和触发预算。你可以明确告诉系统，下次复核要先列证据，再给建议。
@@ -80,6 +116,26 @@ python -m venv .venv
 ![AutOS 证据时间线：对照新旧原文、回看历史画布，再从指标反查决定](docs/demos/12-13-history.gif)
 
 同项目、同月份只代表可能相关。只有你确认的事实才算决策依据。回看历史画布不会重放任务。[保留与撤权规则](docs/roadmap.md#evidence-history) · [复现实录](scripts/demos/12-13-history.py)
+
+### 边说边做，只读核查不等说完
+
+![显式双工语音会话在说话过程中提前核对已授权预算，随后无需再次按键即可口头纠正](docs/demos/24-duplex.gif)
+
+在全局面板按 `F9` 或点击「边听边做 F9」显式开始双工会话；按钮与状态持续可见。再按 `F9`、改为键盘输入、失焦、`Esc`、单句 15 秒或会话 60 秒都会停麦。本地音量活动检测自动切句，下一句无需重新按键。仍在说话时，partial 文字只会在**已授权快照**上执行只读核查，界面标明「提前核查 · 仍在倾听」；不写文件、不订阅、不导出、不导航、不申请新权限。新语音会中止上一核查，迟到结果不能覆盖当前视图。final 提交只读结果并保留 15 秒纠正窗口（`make that 3600`、`改成三千六百`、`改查 运河`）；写入与导航仍走显式确认和 P0 的已核对文字交接条。不包含常驻唤醒词、持续录屏、语音合成回话或云端实时音频。
+
+[双工会话规则](docs/roadmap.md#duplex-voice-session) · [复现录制](scripts/demos/24-duplex.py)
+
+### 常驻流式语音、可选朗读与局部画面 OCR
+
+![常驻 SenseVoice worker 在说话中提前准备预算核查，可选本地朗读结果摘要，并让一次性局部画面变成 OCR 证据](docs/demos/26-perception.gif)
+
+双工 worker 现在跨会话与语句保持温热：SenseVoice-Small int8 直接解码 16 kHz PCM 分块（缺失时回退 Whisper tiny），约 0.25 秒给出 partial，并保留 400 ms 预录音避免句首被裁。**朗读 关/开** 可选开启系统本地语音播报结果摘要；播报时暂停麦克风采集防止回声，`Esc`、失焦或重置立即停止。**局部画面**（`Ctrl+Shift+G`）截取当前显示器、显示冻结的全屏选区遮罩，只裁剪一次显式选区并运行本地 RapidOCR；OCR 文字只读展示像素范围与行数，并可交接为查找资料、画面线索或工作画布草稿。不包含持续录屏、唤醒词或云端音频。[流式与 OCR 规则](docs/roadmap.md#streaming-voice-region-ocr-and-local-speech) · [复现录制](scripts/demos/26-perception.py)
+
+### 跨运行时追踪同一个闭环
+
+![一次查询、能力运行、持续意图、决定检查点与画面订阅成为关联进程，撤销一个来源后全部带原因失效](docs/demos/27-closed-loop.gif)
+
+每次使用工作区证据的动作现在都会记录一条意图进程：目标、来源、状态、引用的来源标识与哈希、输出摘要和生命周期事件。**闭环进程**（也在 dock 与 `Ctrl+K` 中）汇总检索、能力运行、持续意图、主动发现订阅和决定检查点。证据引用与操作对象分开保存；**继续工作** 只在当前授权下重新进入所属页面并核对最新数据，不重放旧答案。撤销来源、文件版本变化、停止目标或订阅、删除检查点、撤销或卸载能力都会将依赖进程标记为已失效并写明原因，同时禁用继续。源文件不会被修改，迟到的动作也不能让失效进程恢复。[闭环规则](docs/roadmap.md#closed-loop-intent-process-ledger) · [复现录制](scripts/demos/27-closed-loop.py)
 
 ### 从语音、选区和媒体开始工作
 
@@ -123,17 +179,21 @@ python -m venv .venv
 
 [写作指南](docs/studio.md) · [带时间码的中文文稿](docs/demos/06-clip.docx) · [Word](docs/demos/06-field-notes.docx) · [Markdown](docs/demos/06-field-notes.md) · [PowerPoint](docs/demos/04-brief.pptx) · [含媒体的汇报](docs/demos/05-evidence.pptx)
 
-更多实录：[修改与撤销](docs/demos/01-workspace.gif) · [跨应用唤起](docs/demos/02-intent.gif) · [预算审批](docs/demos/03-tasks.gif) · [来源管理](docs/demos/04-sources.gif) · [生成汇报](docs/demos/04-brief.gif) · [片段引用](docs/demos/05-evidence.gif) · [双语编辑](docs/demos/06-sources.gif) · [从语音到文稿](docs/demos/06-clip.gif)
+全部实录及复现脚本见上方[演示索引](#产品演示)。
 
 </details>
 
-实录使用隔离的示例资料，部分画面来自早期版本。录制时添加了字幕和点击标记，省略了部分文件选择步骤并压缩等待时间，不代表实际延迟或通用识别准确率。
+实录使用隔离的示例资料；录制时添加了字幕和点击标记，省略了部分文件选择步骤并压缩等待时间，不代表实际延迟或通用识别准确率。
 
 ## 开发软件能力
 
 **开发者提供数据处理逻辑，AutOS 负责授权、渲染和交付。** 在「能力中心」安装[检索质量示例](agentic-os/public/quality.autos.json)，授权 `实验室/回归测试.csv`，然后按 `Ctrl+K` 选择这项能力。也可以在全局面板输入 `运行能力：检查检索质量`。结果列出低于 75% 的记录及行号。确认固定到画布后重启，引用仍在；撤权后旧结果不再展示。
 
 ![AutOS 原生桌面实录：安装、单文件授权、全局调用、重启与卸载](docs/demos/21-22-native.gif)
+
+API 2 增加显式权限（仅允许 `["snapshot.read"]`）、显式无副作用边界（`sideEffect: "none"`）、分组摘要与数值排序，并在安装和授权前展示提供者元数据。导入[分组摘要示例](sdk/examples/quality-groups.autos.json)，授权一份 CSV，运行 `汇总低命中率项目`，将核对后的结果固定到画布，再撤销授权即可看到旧卡片变为不可用。
+
+![API 2 分组摘要能力声明显式边界，按项目生成两组结果与证据行，固定到画布后在撤权时失效](docs/demos/25-capabilities.gif)
 
 无需安装到桌面，就能用命令行检查外部能力包：
 
@@ -142,11 +202,11 @@ node agentic-os/scripts/sdk.mjs validate sdk/examples/follow-up.autos.json
 node agentic-os/scripts/sdk.mjs run sdk/examples/follow-up.autos.json sdk/examples/review.md
 ```
 
-示例返回第 3、5 行的两条待办。API 1 支持 CSV/TSV 数值比较、逐行文本提取和带时间戳的本地转写。扩展使用 JSON 声明，**不执行第三方脚本**。[SDK 契约](sdk/README.md) · [语音示例](sdk/examples/interview.autos.json) · [原生桌面录制脚本](scripts/demos/21-22-native.py)
+示例返回第 3、5 行的两条待办。API 1 支持 CSV/TSV 数值比较、逐行文本提取和带时间戳的本地转写。API 2 增加显式只读边界、分组摘要和排序；两个版本都**不执行第三方脚本**，不联网、不写入。[SDK 契约](sdk/README.md) · [分组摘要示例](sdk/examples/quality-groups.autos.json) · [语音示例](sdk/examples/interview.autos.json) · [原生桌面录制脚本](scripts/demos/21-22-native.py) · [能力 API 2 录制脚本](scripts/demos/25-capabilities.py)
 
 ## 系统架构
 
-**四个运行时协作完成同一项工作。** Intent 识别范围和修正，Content 准备获准使用的证据，Agent 调度受限操作并在需要时等待审批，Surface 把结果组织为可以继续操作的界面。用户改变指令后，迟到的旧结果不能覆盖当前视图。
+**四个运行时协作完成同一项工作。** Intent 识别范围和修正，Content 准备获准使用的证据，Agent 调度受限操作并在需要时等待审批，Surface 把结果组织为可以继续操作的界面。用户改变指令后，迟到的旧结果不能覆盖当前视图。共享的**意图进程台账**（`agentic-os/server/closed-loop.js`）跨运行时关联目标、证据版本、输出与失效原因；它只负责记录与重新校验，不执行写入，也不重放审批。
 
 [![意图、内容、智能体、界面四个运行时及反馈路径](docs/assets/runtime.zh-CN.svg)](docs/assets/runtime.zh-CN.svg)
 
@@ -169,7 +229,9 @@ node agentic-os/scripts/sdk.mjs run sdk/examples/follow-up.autos.json sdk/exampl
 
 ## 产品演进
 
-下一轮聚焦同一件事：**切换工具时，用户不必重新交代目标、寻找证据、重做修改或重复授权。** 优先统一桌面操作语言和视觉层级，减少语音、选区与媒体之间的重复输入，并在权限边界清晰的前提下扩展 SDK。
+下一轮聚焦同一件事：**切换工具时，用户不必重新交代目标、寻找证据、重做修改或重复授权。** 优先统一桌面操作语言和视觉层级，减少语音、选区与媒体之间的重复输入，并在权限边界清晰的前提下扩展 SDK。首批增量已在上方实现：统一命令目录、共享视觉层级、已核对文字交接、双工只读语音核查、常驻 SenseVoice 流式 worker、可选本地 TTS 与一次性局部画面 OCR、带显式边界的 SDK 2 声明式能力总线，以及支持撤权与版本失效级联的跨运行时闭环意图进程台账。下一步候选已在发展大纲中与 MiniSkydive、open-skydive、OpenSky 对标：只读 MCP/Skill 连接器与可替换提供者总线、统一事件源主动发现、更完整的延迟基准/OCR 版面，以及只读无障碍/算力深化；第三方运行时代码隔离、包签名和生产级账户体系仍不在已验证边界内。
+
+[发展大纲](docs/roadmap.md) · [对标与下一步增量](docs/roadmap.md#comparison-and-next-increments) · [工作画布复验](scripts/demos/15-board.py) · [样例媒体说明](docs/media-fixtures.md)
 
 [发展大纲](docs/roadmap.md) · [工作画布复验](scripts/demos/15-board.py) · [样例媒体说明](docs/media-fixtures.md)
 

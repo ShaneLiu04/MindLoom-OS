@@ -65,6 +65,42 @@ python -m venv .venv
 
 ## Product tour
 
+All recordings share one presentation: 1280×720, the `AutOS / <demo>` footer, English captions and the same pointer and click treatment. They use isolated sample data; file pickers may be omitted and waits shortened. These are workflow demonstrations, not speed or accuracy benchmarks.
+
+| Demo | Milestone | What it shows | Runtime | Watch | Reproduce |
+| --- | --- | --- | --- | --- | --- |
+| Workspace edit | A01 | Preview, approve, undo and restart recovery | Chrome | [GIF](docs/demos/01-workspace.gif) | [script](scripts/demos/01-workspace.py) |
+| Windows panel | A02 | Global hotkey, scoped file grant and 15-second correction | Windows + Electron | [GIF](docs/demos/02-intent.gif) | [script](scripts/demos/02-intent.py) |
+| Background approval | A03 | Close every window; a Java worker plans and waits for approval | Java Craft runtime | [GIF](docs/demos/03-tasks.gif) | [script](scripts/demos/03-tasks.py) |
+| Sources | A04 | Multi-source canvas, row evidence and live CSV update | Chrome | [GIF](docs/demos/04-sources.gif) | [script](scripts/demos/04-sources.py) |
+| Briefing | A04 | Pin a query, switch project and export an editable PPTX | Chrome | [GIF](docs/demos/04-brief.gif) | [script](scripts/demos/04-sources.py) |
+| Media search | A05 | Local CLIP + Whisper search across photos, video and speech | Chrome + local models | [GIF](docs/demos/05-media.gif) | [script](scripts/demos/05-media.py) |
+| Evidence slides | A05 | Photo, clip and chart into PPTX; revoke the source | Chrome + local models | [GIF](docs/demos/05-evidence.gif) | [script](scripts/demos/05-media.py) |
+| Clip to Word | A06 | Timecoded video transcript and keyframe into DOCX | Chrome + local models | [GIF](docs/demos/06-clip.gif) | [script](scripts/demos/06-clip.py) |
+| Studio writing | A06 | Local Qwen continuation, single-sentence rewrite and undo | Chrome + writer model | [GIF](docs/demos/06-writing.gif) | [script](scripts/demos/06-studio.py) |
+| Studio sources | A06 | Restart recovery, illustrations and DOCX/Markdown export | Chrome + writer model | [GIF](docs/demos/06-sources.gif) | [script](scripts/demos/06-studio.py) |
+| Evidence history | A12–13 | Correction impact, read-only history and new judgment | Chrome | [GIF](docs/demos/12-13-history.gif) | [script](scripts/demos/12-13-history.py) |
+| Work board | A15 | Review to briefing, drag/resize, restart and one-row update | Chrome | [GIF](docs/demos/15-board.gif) | [script](scripts/demos/15-board.py) |
+| Standing goals | A16–17 | Threshold goal while closed, restart review and decision | Chrome | [GIF](docs/demos/16-17-goals.gif) | [script](scripts/demos/16-17-goals.py) |
+| Discovery | A18–20 | Folder watch, forest scene, time-aligned speech and approval | Chrome + local models | [GIF](docs/demos/18-20-activity.gif) | [script](scripts/demos/18-20-activity.py) |
+| Visual voice | A21 | Reviewed spoken description matches an image locally | Electron + ASR/CLIP | [GIF](docs/demos/21-visual.gif) | [script](scripts/demos/21-visual.py) |
+| Native desktop | A21–22 | Capability install, grant, invoke, restart and revoke | Electron | [GIF](docs/demos/21-22-native.gif) | [script](scripts/demos/21-22-native.py) |
+| Unified commands | P0 | One command catalog, reviewed-text rail, board draft and clue | Chrome | [GIF](docs/demos/23-unified.gif) | [script](scripts/demos/23-unified.py) |
+| Duplex voice | A11 | Read-only checks while speaking and spoken correction | Electron + local ASR | [GIF](docs/demos/24-duplex.gif) | [script](scripts/demos/24-duplex.py) |
+| Capability SDK 2 | A22 | Explicit permissions, grouped summary, pin and revocation cascade | Chrome | [GIF](docs/demos/25-capabilities.gif) | [script](scripts/demos/25-capabilities.py) |
+| Streaming perception | A11 | Resident SenseVoice partial, optional local TTS and region OCR | Electron + local ASR/OCR | [GIF](docs/demos/26-perception.gif) | [script](scripts/demos/26-perception.py) |
+| Closed loop | IntentProcess | Query, capability, goal, history and watch processes; one revocation invalidates dependents | Chrome | [GIF](docs/demos/27-closed-loop.gif) | [script](scripts/demos/27-closed-loop.py) |
+
+† Background approval needs the separately built Java Craft backend. The source script is included; the GIF keeps the earlier capture with the unified footer.
+
+### Carry reviewed words between tools
+
+![Select an evidence line, hand it to the work board as an unsaved note, then reuse the same words as a discovery clue](docs/demos/23-unified.gif)
+
+The dock, headers, `Ctrl+K` palette and command bars share one catalog of names. Select an evidence line, transcript or reviewed note and the same rail offers **Search sources**, **Use as visual clue** and **Send to work board**. The board opens an unsaved draft in the same browser session; nothing is written until you save it. Discovery receives the reviewed text as a clue and still asks for folder, brief and confirmation. The global panel offers the same next actions after dictation, a temporary selection or an image description.
+
+[Command language and handoffs](docs/roadmap.md#unified-command-language-and-handoffs) · [Reproduce the recording](scripts/demos/23-unified.py)
+
 ### Follow a goal after you close the window
 
 Enter `持续关注星舟项目首条命中率低于90%`. With the bundled data, the latest value is 86.4%, so confirming this rule produces a draft immediately. You choose the source, threshold, lifetime and trigger budget. Save a review preference if you want the next draft to put evidence first.
@@ -80,6 +116,26 @@ December's corrected value is not a new month. The original 184 ms and corrected
 ![Compare the original and revised evidence, then follow a measurement back to two decisions](docs/demos/12-13-history.gif)
 
 Only explicitly selected facts count as dependencies. A shared project and month suggest a connection, not causation. [Evidence rules](docs/roadmap.md#evidence-history) · [Reproduce the recording](scripts/demos/12-13-history.py)
+
+### Speak while the system checks
+
+![An explicit duplex voice session checks the authorized budget while the speaker is still talking, then accepts a spoken correction without another keypress](docs/demos/24-duplex.gif)
+
+Press `F9` or **边听边做 F9** in the global panel for an explicit duplex session. The button and status stay visible; pressing `F9` again, typing, losing focus, `Esc`, a 15-second utterance or the 60-second session limit stops the microphone. Local voice activity detection splits utterances, so the next sentence needs no new keypress. While you are still speaking, partial words may run only **read-only checks on an already granted snapshot**, marked `提前核查 · 仍在倾听`; no write, subscription, export, navigation or new grant is allowed. New speech aborts the previous check and late results cannot replace the current view. The final utterance commits the read-only result and keeps the 15-second correction window (`make that 3600`, `改成三千六百`, `改查 运河`); writes and navigation still use explicit confirmation and the reviewed-text rail. No always-on wake word, screen capture, speech reply or remote audio is involved.
+
+[Duplex voice rules](docs/roadmap.md#duplex-voice-session) · [Reproduce the recording](scripts/demos/24-duplex.py)
+
+### Stream, speak and capture one region locally
+
+![A resident SenseVoice worker prepares the budget check while speaking, optional local speech reads the result, and a one-shot selected screen region becomes OCR evidence](docs/demos/26-perception.gif)
+
+The duplex worker now stays warm across sessions and utterances: SenseVoice-Small int8 handles partials from 16 kHz PCM chunks (Whisper tiny is the fallback) and partial results arrive in about 0.25 s while the microphone pre-rolls 400 ms to avoid clipping the first syllable. **朗读 关/开** opts into local system speech for result summaries; speech pauses microphone capture to prevent echo and stops on `Esc`, blur or reset. **局部画面** (`Ctrl+Shift+G`) captures the current display, shows a frozen fullscreen selection overlay, crops one explicit region and runs local RapidOCR; OCR lines stay read-only, show pixel bounds and counts, and can be handed to search, discovery or the board. No continuous screen recording, wake word or cloud audio is involved. [Streaming and OCR rules](docs/roadmap.md#streaming-voice-region-ocr-and-local-speech) · [Reproduce the recording](scripts/demos/26-perception.py)
+
+### Follow one closed loop across runtimes
+
+![A query, a capability run, a standing goal, a decision checkpoint and a discovery watch become linked processes; revoking one source invalidates all of them with a reason](docs/demos/27-closed-loop.gif)
+
+Every action that uses workspace evidence now records an intent process: goal, origin, status, referenced source ids and hashes, output summary and lifecycle events. **闭环进程** (also in the dock and `Ctrl+K`) lists processes from search, capability runs, standing goals, discovery watches and decision checkpoints. Evidence references and targets stay separate; **继续工作** re-enters the owning page with the current grant and re-checks current data instead of replaying an old answer. Revoking a source, changing a file version, stopping a goal/watch, deleting a checkpoint or revoking/uninstalling a capability marks dependent processes invalidated with a reason and disables resume. Source files are never modified and late actions cannot revive an invalidated process. [Closed-loop rules](docs/roadmap.md#closed-loop-intent-process-ledger) · [Reproduce the recording](scripts/demos/27-closed-loop.py)
 
 ### Speak, select and revise without losing context
 
@@ -123,17 +179,21 @@ In Studio, choose *A Light Across the Bay → The night crossing → Field notes
 
 [Writing guide](docs/studio.md) · [Word](docs/demos/06-field-notes.docx) · [Markdown](docs/demos/06-field-notes.md) · [PowerPoint](docs/demos/04-brief.pptx) · [Slides with media](docs/demos/05-evidence.pptx) · [Chinese document with timecode](docs/demos/06-clip.docx)
 
-More recordings: [editing and undo](docs/demos/01-workspace.gif) · [Windows handoff](docs/demos/02-intent.gif) · [budget approval](docs/demos/03-tasks.gif) · [source review](docs/demos/04-sources.gif) · [briefing](docs/demos/04-brief.gif) · [clip citations](docs/demos/05-evidence.gif) · [multilingual editing](docs/demos/06-sources.gif) · [speech to document](docs/demos/06-clip.gif)
+See the [demo index](#product-tour) above for every recording and its reproduction script.
 
 </details>
 
-Recordings use isolated sample data. Some show earlier navigation. Captions and pointer markers were added, file pickers may be omitted and waits are shortened. These are workflow demonstrations, not speed or accuracy benchmarks.
+Recordings use isolated sample data. Captions and pointer markers were added, file pickers may be omitted and waits are shortened. These are workflow demonstrations, not speed or accuracy benchmarks.
 
 ## Build a capability
 
 **An extension supplies a transformation. AutOS supplies the permission check, renderer and review step.** In **能力中心**, install the [quality-check example](agentic-os/public/quality.autos.json), grant `实验室/回归测试.csv` and use `Ctrl+K` to select it. You can also enter `运行能力：检查检索质量` in the global panel. Rows below 75% appear with line numbers. Pin the result, restart, then revoke the grant. The old card becomes unavailable.
 
 ![Install, authorize, invoke and uninstall a capability on the native desktop](docs/demos/21-22-native.gif)
+
+API 2 adds explicit permissions (`["snapshot.read"]` only), an explicit `sideEffect: "none"` boundary, grouped summaries and value ordering, with provider metadata shown before install and grant. Import [the grouped summary example](sdk/examples/quality-groups.autos.json), grant one CSV, run `汇总低命中率项目`, pin the reviewed result, then revoke access to see the old card become unavailable.
+
+![A grouped summary capability declares explicit boundaries, produces two project groups with evidence lines, pins to the board and becomes unavailable after revocation](docs/demos/25-capabilities.gif)
 
 Try an external package without installing it:
 
@@ -142,11 +202,11 @@ node agentic-os/scripts/sdk.mjs validate sdk/examples/follow-up.autos.json
 node agentic-os/scripts/sdk.mjs run sdk/examples/follow-up.autos.json sdk/examples/review.md
 ```
 
-The sample returns the two unchecked items on lines 3 and 5. API 1 supports bounded CSV/TSV comparisons, text extraction and time-stamped speech cues. It does **not** run third-party scripts. [SDK contract](sdk/README.md) · [Speech example](sdk/examples/interview.autos.json) · [Native desktop recording](scripts/demos/21-22-native.py)
+The sample returns the two unchecked items on lines 3 and 5. API 1 supports bounded CSV/TSV comparisons, text extraction and time-stamped speech cues. API 2 adds explicit read-only boundaries, grouped summaries and ordering; neither version runs third-party scripts, network calls or writes. [SDK contract](sdk/README.md) · [Grouped summary example](sdk/examples/quality-groups.autos.json) · [Speech example](sdk/examples/interview.autos.json) · [Native desktop recording](scripts/demos/21-22-native.py) · [Capability API 2 recording](scripts/demos/25-capabilities.py)
 
 ## Architecture
 
-**Four runtimes share one task.** Intent resolves scope and corrections. Content prepares authorized evidence. Agent coordinates bounded execution and review. Surface binds results to components that can trigger another action. If a request is superseded, its late response cannot replace the active view.
+**Four runtimes share one task.** Intent resolves scope and corrections. Content prepares authorized evidence. Agent coordinates bounded execution and review. Surface binds results to components that can trigger another action. If a request is superseded, its late response cannot replace the active view. A shared **intent process ledger** (`agentic-os/server/closed-loop.js`) links goals, evidence versions, outputs and invalidation reasons across the runtimes; it records and revalidates, but never executes a write or replays an approval.
 
 [![Intent, Content, Agent and Surface runtimes and their feedback paths](docs/assets/runtime.svg)](docs/assets/runtime.svg)
 
@@ -169,9 +229,9 @@ The sample returns the two unchecked items on lines 3 and 5. API 1 supports boun
 
 ## Product direction
 
-The next release is about making these workflows feel like one product. The priorities are a consistent command language and visual system, smoother transitions between speech, selection and media, and a broader SDK with explicit access boundaries. **The test is whether a user can change tools without losing evidence, edits or control.**
+The next release is about making these workflows feel like one product. The priorities are a consistent command language and visual system, smoother transitions between speech, selection and media, and a broader SDK with explicit access boundaries. **The test is whether a user can change tools without losing evidence, edits or control.** The first increments are implemented above: one command catalog, shared chrome, a reviewed-text handoff rail, duplex read-only voice checks, a resident SenseVoice streaming worker with optional local TTS and one-shot region OCR, the SDK 2 declarative capability bus with explicit boundaries, and a cross-runtime closed-loop intent process ledger with revocation/version invalidation. The next candidates are compared with MiniSkydive, open-skydive and OpenSky in the roadmap: read-only MCP/Skill connectors on a replaceable provider bus, unified event-source watches, deeper latency benchmarks/OCR layouts and read-only accessibility/compute deepening. Third-party runtime isolation, package signing and production accounts remain outside the verified boundary.
 
-[Engineering roadmap](docs/roadmap.md) · [Reproduce the board demo](scripts/demos/15-board.py) · [Sample provenance](docs/media-fixtures.md)
+[Engineering roadmap](docs/roadmap.md) · [Comparison and next increments](docs/roadmap.md#comparison-and-next-increments) · [Reproduce the board demo](scripts/demos/15-board.py) · [Sample provenance](docs/media-fixtures.md)
 
 ## Linux
 
