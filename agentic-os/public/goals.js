@@ -1,4 +1,5 @@
 import {parseGoal} from './goal-intent.js';
+import {resolve} from './workspace-entry.js';
 const $=id=>document.getElementById(id);
 const states={active:'跟踪中',waiting:'待审核',paused:'已暂停',expired:'已到期',exhausted:'次数已用完',blocked:'待核对来源'};
 const operators={gt:'高于',lt:'低于'};
@@ -247,7 +248,17 @@ async function sync(body) {
   } finally {if (body) sending=false;else loading=false;}
 }
 const send=body=>sync(body);
-$('command').onsubmit=e=>{e.preventDefault();preview(true);};
+$('command').onsubmit=e=>{
+  e.preventDefault();
+  const value=$('intent').value.trim();
+  const target=resolve(value);
+  if (target && target.kind!=='goal' && target.id!=='goals') {
+    location.assign(target.href);
+    return;
+  }
+  if (target?.kind==='destination') return;
+  preview(true);
+};
 $('manual').onclick=()=>preview(false);
 $('series').onchange=baseline;
 $('start').onclick=()=>{

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>闭环进程 · AutOS</title>
+<link rel="stylesheet" href="/home.css">
+<link rel="stylesheet" href="/loop.css">
+<script type="module" src="/loop.js"></script>
+<header>
+  <a class="brand" href="/">AutOS</a>
+  <a href="/canvas.html">检索资料</a>
+  <a href="/board.html">工作画布</a>
+  <a href="/history.html">证据与时间</a>
+  <a href="/goals.html">持续意图</a>
+  <a href="/activity.html">主动发现</a>
+  <a href="/extensions.html">能力中心</a>
+  <a href="/control.html">控制中心</a>
+</header>
+<main class="loop-main">
+  <div class="autos-page-head">
+    <div><small>CLOSED LOOP  /  INTENT PROCESS</small><h1>闭环进程</h1></div>
+    <span id="status" role="status">正在连接本机服务</span>
+    <button id="refresh">刷新</button>
+  </div>
+  <p id="message" role="status"></p>
+  <section id="stats" aria-label="进程统计"></section>
+  <div class="loop-columns">
+    <div class="panel">
+      <div class="row"><h2>意图进程</h2><small id="count"></small></div>
+      <div id="list"></div>
+    </div>
+    <div class="panel" id="detail">
+      <p>正在读取…</p>
+    </div>
+  </div>
+</main>
+</html>
