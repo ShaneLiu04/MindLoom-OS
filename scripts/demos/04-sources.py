@@ -33,7 +33,7 @@ def service(root):
 
 def run(root, browser):
     errors = []
-    movie = Recording(root, "A04")
+    movie = Recording(root, "04")
     capture, click = movie.hold, movie.click
 
     def open_page(url):
@@ -55,7 +55,10 @@ def run(root, browser):
         trend = page.locator('[data-type="trend"]')
         expect(trend.locator("strong")).to_have_text("86.4",timeout=20000)
         expect(page.locator("[data-type]")).to_have_count(3)
-        expect(page.locator("#stats")).to_contain_text("AutOS RRF")
+        if (APP/"build/craft/java.args").is_file():
+            expect(page.locator("#stats")).to_contain_text("AutOS RRF")
+        else:
+            expect(page.locator("#stats")).to_contain_text("FTS5")
         expect(page.locator("#sections")).not_to_contain_text("云帆")
         capture("Read test results alongside milestones and research notes.", 1750, "overview")
         click(trend.locator("[data-evidence]").nth(2).locator("i"), "Check the September dip against the original CSV.")

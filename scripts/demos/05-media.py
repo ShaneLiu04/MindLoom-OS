@@ -37,7 +37,7 @@ def service(root):
 
 def record(root, browser):
     errors = []
-    movie = Recording(root, "A05")
+    movie = Recording(root, "05")
     capture, click = movie.hold, movie.click
 
     def launch(url):

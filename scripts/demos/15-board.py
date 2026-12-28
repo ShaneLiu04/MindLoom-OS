@@ -47,7 +47,7 @@ def run(root,browser):
     page.set_default_timeout(12000)
     errors=[]
     page.on('pageerror',lambda err:errors.append(str(err)))
-    movie=Recording(root,'A15')
+    movie=Recording(root,'15')
     movie.attach(page)
     def hold(text,ms=1200):
         if not CHECK: movie.hold(text,ms)

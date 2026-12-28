@@ -10,8 +10,9 @@ import tempfile
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 from playwright.sync_api import expect, sync_playwright
+from recording import Recording
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / 'agentic-os'
@@ -38,52 +39,47 @@ def capture(root,browser,url):
     page.set_default_timeout(30000)
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
-    frames=[]
-    font=ImageFont.truetype(str(Path(os.environ['WINDIR'])/'Fonts/msyh.ttc'),21)
+    movie=Recording(root,'06')
 
     def snap(label):
         page.wait_for_timeout(260)
-        shot=Image.new('RGB',(1280,720),'#11212a')
         with Image.open(io.BytesIO(page.screenshot())) as image:
-            shot.paste(image)
-        ImageDraw.Draw(shot).text((32,677),'AutOS   /   创作室      ·      '+label,font=font,fill='#ffdecf')
-        path=root/f'{len(frames)}.png'
-        shot.save(path)
-        frames.append(path)
+            shot=image.convert('RGB')
+        movie.add_frame(shot,label,1800)
 
     page.goto(url+'/canvas.html')
     expect(page.locator('#sync')).to_contain_text('媒体 1/1',timeout=120000)
     page.locator('#intent').fill('树林里的视频说了什么')
-    snap('凭画面记忆找素材 · 不需要知道文件名')
+    snap('Remember the scene, not the filename.')
     page.locator('#intent').press('Enter')
     expect(page.locator('[data-speech]').first).to_contain_text('图书馆',timeout=25000)
     page.locator('[data-speech]').first.click()
     page.wait_for_function("()=>document.querySelector('video').currentTime>8.3")
-    snap('听原声 · 核对 7–14 秒的画面和转写')
+    snap('Hear the original speech at 0:07–0:14 and verify the match.')
     page.locator('[data-cite]').click()
     expect(page.locator('#clips')).to_have_text('已引用 1')
-    snap('引用的是原片版本和时间范围，不是整份视频')
+    snap('Cite the original version and time range, not the whole video.')
     page.locator('#studio').click()
     page.locator('#lang').click()
     page.locator('[data-draft]').filter(has_text='林间的约定').click()
     expect(page.locator('#title')).to_have_text('林间的约定')
     expect(page.locator('#sectionTitle')).to_have_text('留在录音里的话')
-    snap('回到未完成的章节 · 片段已经出现在右侧素材库')
+    snap('Return to the unfinished section; the clip is in the library.')
     page.locator('#sources [data-action=attach]').click()
     expect(page.locator('#attached')).to_contain_text('7–14s')
     page.wait_for_function("()=>document.querySelector('#attached video')?.currentTime===7")
-    snap('将关键帧和来源绑定到这一节')
+    snap('Attach the keyframe and source to this section.')
     editor=page.locator('#editor')
     editor.focus()
     page.keyboard.press('Control+End')
     for _ in range(2):
         page.keyboard.press('Shift+ArrowLeft')
     page.keyboard.insert_text('我听清了：明天下午三点，图书馆见。')
-    snap('作者亲自补上结尾 · 机器转写另行保留')
+    snap('Add the closing line yourself; keep the machine transcript separate.')
     page.keyboard.press('Control+s')
     expect(page.locator('#version')).to_have_text('v3')
     page.locator('#export summary').click()
-    snap('导出 Word · 保留照片、时间码和原始转写')
+    snap('Export to Word with the photo, timecode and original transcript.')
     with page.expect_download(timeout=45000) as download:
         page.locator('#docx').click()
     document=download.value.path()
@@ -93,10 +89,10 @@ def capture(root,browser,url):
         assert hashlib.sha256((root/'sources/C001.mp4').read_bytes()).hexdigest()[:12] in contents
         assert any(name.startswith('word/media/') and name.endswith('.jpg') for name in archive.namelist())
     shutil.copyfile(document,OUT/'06-clip.docx')
-    snap('已检查导出文稿 · 正文可编辑，转写可追溯')
+    snap('Verify the exported document: editable text and traceable transcript.')
     page.close()
     assert not errors,errors
-    return frames
+    return movie
 
 
 if __name__=='__main__':
@@ -108,19 +104,8 @@ if __name__=='__main__':
             browser=p.chromium.launch(channel=os.getenv('AUTOS_BROWSER','chrome'),
                                       args=['--disable-gpu','--mute-audio','--renderer-process-limit=1'])
             try:
-                files=capture(root,browser,url)
+                movie=capture(root,browser,url)
             finally:
                 browser.close()
         assert (APP/'studio-examples/04-山路.md').read_bytes()==(root/'sources/04-山路.md').read_bytes()
-        frames=[]
-        for path in files:
-            with Image.open(path) as frame:
-                frames.append(frame.quantize(216))
-        output=root/'06-clip.gif'
-        frames[0].save(output,save_all=True,append_images=frames[1:],duration=1800,loop=0)
-        with Image.open(output) as image:
-            assert image.n_frames==len(frames) and output.stat().st_size<5*1024*1024
-            image.seek(image.n_frames-1)
-            image.load()
-            print(output.name,image.n_frames,output.stat().st_size)
-        shutil.copyfile(output,OUT/output.name)
+        movie.save(OUT/'06-clip.gif')

@@ -42,7 +42,7 @@ def run(root,browser):
     (source/'上线评审.md').write_text('# 星舟项目\n2026-12-12 灰度门槛：P95 延迟不超过 200 ms\n2026-11-20 完成首轮压测',encoding='utf8')
     first='满足 200 ms 门槛，建议扩大灰度范围'
     second='更正后超过门槛，暂停扩大灰度'
-    movie=Recording(root,'12+13')
+    movie=Recording(root,'12–13')
     page=browser.new_context(viewport={'width':1280,'height':666}).new_page()
     movie.attach(page)
     page.set_default_timeout(12000)

@@ -62,7 +62,7 @@ def run(root,driver):
     intent='持续关注星舟项目，P95 延迟超过 200 毫秒'
     habit='先对照灰度环境，再复测高峰时段。'
     errors=[]
-    movie=Recording(root,'16+17')
+    movie=Recording(root,'16–17')
     def desktop(url):
         browser=driver.chromium.launch(channel='chrome')
         page=browser.new_page(viewport={'width':1280,'height':666})

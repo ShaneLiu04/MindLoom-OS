@@ -10,8 +10,9 @@ import shutil
 import subprocess
 import tempfile
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 from playwright.sync_api import expect, sync_playwright
+from recording import Recording, draw_pointer
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "agentic-os"
@@ -34,10 +35,8 @@ def server(root):
 
 
 def record(root,browser):
-    frames, durations, errors = [], [], []
-    fonts=Path(os.environ["WINDIR"])/"Fonts"
-    font=ImageFont.truetype(str(fonts/"segoeui.ttf"),22)
-    bold=ImageFont.truetype(str(fonts/"segoeuib.ttf"),20)
+    errors = []
+    movie = Recording(root, "06")
     cursor=None
     source=root/"sources/01-coast.md"
     original=source.read_bytes()
@@ -55,22 +54,13 @@ def record(root,browser):
 
     def snap(text,ms=1250,preview=None):
         page.wait_for_timeout(110)
-        shot=Image.new("RGB",(1280,720),"#11212a")
         with Image.open(io.BytesIO(page.screenshot())) as image:
-            shot.paste(image)
-        draw=ImageDraw.Draw(shot)
+            shot=image.convert("RGB")
         if cursor:
-            x,y=cursor
-            draw.ellipse((x-11,y-11,x+11,y+11),outline="#ff704d",width=3)
-            draw.ellipse((x-3,y-3,x+3,y+3),fill="#ff704d")
-        draw.text((28,679),"AutOS   /   STUDIO",fill="#ffad91",font=bold)
-        draw.text((246,676),text,fill="#fffdf7",font=font)
+            draw_pointer(ImageDraw.Draw(shot),*cursor)
+        movie.add_frame(shot,text,ms)
         if preview:
-            shot.save(Path(tempfile.gettempdir())/f"autos-studio-{preview}.png")
-        path=root/f"frame-{len(frames)}.png"
-        shot.save(path)
-        frames.append(path)
-        durations.append(ms)
+            shutil.copyfile(movie.frames[-1], Path(tempfile.gettempdir())/f"autos-studio-{preview}.png")
 
     def click(selector):
         nonlocal cursor
@@ -82,21 +72,7 @@ def record(root,browser):
         page.mouse.click(*cursor)
 
     def save(name):
-        images=[]
-        for file in frames:
-            with Image.open(file) as frame:
-                images.append(frame.quantize(208))
-        output=root/name
-        images[0].save(output,save_all=True,append_images=images[1:],duration=durations,loop=0)
-        with Image.open(output) as gif:
-            assert gif.n_frames==len(frames) and output.stat().st_size<5*1024*1024
-            for i in range(gif.n_frames):
-                gif.seek(i)
-                gif.load()
-            print(name,gif.n_frames,sum(durations),output.stat().st_size,flush=True)
-        shutil.copyfile(output,OUT/name)
-        frames.clear()
-        durations.clear()
+        movie.save(OUT/name)
 
     with server(root) as url:
         page=launch(url)
@@ -168,7 +144,7 @@ def record(root,browser):
         page=launch(url)
         expect(page.locator("#version")).to_have_text("v4")
         expect(page.locator("#editor")).to_have_value(approved)
-        snap("Continue from the same revision after a service restart.",1550)
+        snap("Continue from the same revision after a service restart.",2050)
         for name,version in [("P001.jpg",5),("P002.jpg",6)]:
             selector=f'#sources [data-key]:has-text("{name}") [data-action=attach]'
             click(selector)
