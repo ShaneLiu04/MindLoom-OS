@@ -75,6 +75,27 @@ npm.cmd --prefix agentic-os run desktop -- --system
 
 输入新文字、换源、撤权、失焦或隐藏面板会取消当前语音回合。它不是常驻监听、流式语音纠正或语音直接执行。测试命令 `node agentic-os/node_modules/electron/cli.js scripts/check-voice-electron.mjs --zh` 使用 Windows Huihui 合成音色和 Chromium 模拟麦克风；去掉 `--zh` 使用 Zira 英文音色。此测试不代表真实麦克风、噪声环境或任意口音的识别质量。
 
+### Duplex voice session
+
+**A11 第二个增量：显式持续语音会话，边说边做只读核查。** [实录](demos/24-duplex.gif) · [语音会话](../agentic-os/desktop/voice.js) · [面板收音](../agentic-os/desktop/dictation.js) · [只读预览](../agentic-os/desktop/context.js) · [复验脚本](../scripts/demos/24-duplex.py)
+
+1. **显式进入与停止**：在全局面板点击「边听边做 F9」或按 `F9` 开始；按钮高亮且状态区显示倾听进度。再次按 `F9`、切回按住说话、键盘输入、窗口失焦、`Esc`、麦克风断开、单句超过 15 秒或会话达到 60 秒都会停止收音。默认不常驻监听，也不采集屏幕或视频。会话沿用本机 Whisper 与现有麦克风权限；权限只在本次显式会话内授予。
+2. **流式分段与事件**：本地音量阈值 VAD 从持续音轨切出语句，发出说话开始、partial 预览与最终结果（`speech_start / partial / final`）。空闲时预启动 MediaRecorder，避免语句开头被编码器启动截断；每句预览最早 1.1 秒、间隔 0.65 秒，服务端双工会话同一 turn 跨句保持打开，单句超过 15 秒或整体超过 75 秒拒绝。停顿 700 毫秒结束当前句，无需再次按键即可继续下一句。
+3. **边说边做（仅只读预检）**：仅当已授权单文件或选区快照存在且未处于图片模式时，partial 文字可调用 `DesktopContext.preview()` 在已授权快照上执行只读能力（打开/查看、查找、预算、指标或正文对比）。界面明确标注「提前核查 · 仍在倾听」，不修改 `#recent`、不清除授权、不写文件、不订阅、不导出、不导航、不申请新权限。每句和每次预览带序号与 epoch；新语句开始先中止在途只读操作，迟到的旧结果不能覆盖当前视图。
+4. **final 合并与纠正**：一句结束后用最终文字重新执行同一只读操作并更新最近操作窗口。15 秒内可说「改查 运河」「改成三千六百」「Make that 3600」等纠正；支持口语中文数字、千位分隔符与 please/谢谢等礼貌后缀。说「停止/暂停/取消」只中止当前核查并继续倾听；说「撤销授权」清除资料授权。非本地只读指令、无授权文本与图片描述只填入意图栏，并沿用 P0 的已核对文字交接条；写入、订阅、导出和导航始终需要显式回车或确认。
+5. **参考与边界**：借鉴 [MiniSkydive](https://github.com/MiG-NJU/MiniSkydive) 的连续分段 partial、说话中只提前执行安全动作和护栏，[Rikinshah787/open-skydive](https://github.com/Rikinshah787/open-skydive) 的「新指令优先」与高风险动作审批，以及 Pipecat / LiveKit Agents / Moshi 的全双工轮次与打断模型；详见[工程对照](skydive-engineering.md#duplex-voice-references)。AutOS 不复制这些项目代码，也不以屏幕坐标模拟点击；本增量不包含常驻唤醒词、持续录屏、云端实时音频、语音合成回话或任意应用自动操作。
+6. **复验**：`node --test agentic-os/tests/voice.test.js agentic-os/tests/desktop.test.js` 覆盖双工 turn 生命周期、只读预览不污染最近操作、中止在途操作与口语数字；`python scripts/demos/24-duplex.py --check` 用真实 Electron、本机 Whisper 和合成麦克风验证说话中提前核查、final 提交、第二句纠正与失焦停麦。去掉 `--check` 可重新录制；画面使用隔离示例文件，字幕与排版沿用既有演示格式。
+
+### Streaming voice, region OCR and local speech
+
+**A11 第三增量：常驻流式 ASR、可选本地 TTS 与授权局部画面 OCR。** [实录](demos/26-perception.gif) · [流式 worker](../agentic-os/media/stream_asr.py) · [会话管理](../agentic-os/desktop/voice.js) · [局部画面](../agentic-os/desktop/main.js) · [本地 OCR](../agentic-os/media/ocr.py) · [复验脚本](../scripts/demos/26-perception.py)
+
+1. **常驻流式 ASR**：双工会话在首次进入时启动一个常驻本地 worker（`build/media/sensevoice` 存在时使用 SenseVoice-Small int8；缺失时回退到已准备的 faster-whisper tiny），模型只加载一次并在会话与语句之间保持温热。渲染层用 Web Audio 采集 PCM16 16 kHz 单声道分块，带 400 ms 预录音避免句首截断；每块携带长度上限（16 秒/512 KB），partial 约 0.25 秒节流且由 worker 增量解码，实测 SenseVoice 短片段推理约 0.08 秒。`speech_start / partial / final` 继续带 seq/epoch，新语音或取消后迟到结果丢弃；worker 不读文件、不联网、不执行 shell，退出/停止时销毁并在下次重建。
+2. **可选本地 TTS**：面板新增「朗读 关/开」开关，默认关闭；开启后对本地只读结果摘要与图文匹配结果使用系统本地语音合成（`speechSynthesis`），最多 180 字，优先中文语音。播报期间暂停双工 PCM 采集与 VAD，避免麦克风回采自身语音；`Esc`、关闭朗读、失焦或重置立即停止播报，播报状态在状态区可见。TTS 不发送任何网络请求，不自动执行动作，也不取代屏幕文字证据。
+3. **授权局部画面与 OCR**：面板新增「局部画面」（`Ctrl+Shift+G`）：通过 Electron `desktopCapturer` 截取当前显示器，弹出全屏只读遮罩让用户拖动选择区域，确认后裁剪为一次性 PNG 快照；只保留该次快照，不记录连续屏幕或窗口内容。主进程把 PNG 传入本地 RapidOCR worker，返回最多 80 行文字与置信度，最多展示 8 行；结果标注范围像素、`本地 OCR` 行数，并提供 `查找资料`、`作为画面线索`（单行 ≤80 字）与 `送到工作画布`（系统模式）交接操作。局部画面仍可按住 `F8` 用图文描述核对，`Esc`/撤权清除临时图片与 OCR 预览，不写入索引、不持续录屏。
+4. **边界与降级**：没有 SenseVoice 模型时双工自动回退旧 Whisper stream/WebM 路径；没有 OCR 依赖时局部画面仍可作为图片快照使用但 OCR 行数为空；没有系统语音引擎时隐藏朗读开关。仍不包含常驻唤醒词、连续屏幕历史、云端实时音频、耳机模式语音回听打断或任意第三方代码/模型加载。
+5. **复验**：`node --test agentic-os/tests/voice.test.js agentic-os/tests/stream-asr.test.js agentic-os/tests/visual-turn.test.js` 覆盖 PCM 分块、流式 turn、超时/取消、视觉快照与模型就绪回退；`python scripts/demos/26-perception.py --check` 用真实 Electron、合成麦克风、SenseVoice 流式 worker、本地 TTS 与 RapidOCR 验证说话中提前结果、可选播报、全屏选区和 OCR 交接；去掉 `--check` 可重新录制。
+
 ### Temporary selections
 
 **第五个增量：跨应用临时选区。** 这是手动传入上下文，不是自动抓取其他应用。桌面面板按 `Ctrl+Shift+V` 或点「临时选区」，打开空白预览并撤销先前的快照。`Ctrl+V` 在当前框内粘贴纯文本。确认前可以切回其他窗口复制第二段。预览中 `Esc` 取消并清空两个输入框，确认后 `Esc` 撤权并返回原应用。不会清空系统剪贴板。
@@ -204,6 +225,67 @@ Windows 复验：`node scripts/check-window-selection.mjs` 创建独立测试窗
 3. **多模态交互**：全局面板选择一张本地图片，按住 F8 时显示音量和阶段性转写，松键后显示可修订的最终文字。用户确认后，图文双编码器输出相似度与候选场景。更换描述不必重新授权图片，撤权取消推理并清除预览。真实模型与模拟麦克风验证了这条路径，不代表持续录屏、无唤醒词监听或开放式视觉推理。
 4. **软件能力生态**：在「能力中心」导入独立声明包，安装后单独选择一个已索引版本并授权，运行后预览并确认固定到工作画布。API 1 提供 CSV/TSV 数值比较、文本匹配及本地语音时间片匹配；支持手动调用和失效提醒。权限、解析器与组件由运行时提供，不运行第三方脚本。版本变更会使绑定失效，显式撤权与卸载也会使旧卡片不可用。SDK、外部示例、浏览器导入及跨重启撤权均有复验脚本。
 5. **验收边界**：当前目标是一个可复现的本地用户态桌面与声明式扩展接口。尚非开放任意第三方程序的插件市场；外部模型动态挂载、第三方运行时代码隔离、在线签名和生产级账户体系不在已通过范围内。
+
+### Capability SDK API 2
+
+**A22 第二增量：显式只读边界与分组摘要能力。** [实录](demos/25-capabilities.gif) · [评估器](../agentic-os/server/extension-kit.js) · [工作区授权](../agentic-os/server/extensions.js) · [渲染器](../agentic-os/public/extension-view.js) · [复验脚本](../scripts/demos/25-capabilities.py)
+
+1. **API 2 声明**：保留 `api: 1` 兼容，并新增 `api: 2`。API 2 必须显式声明 `permissions`（只能且必须为 `["snapshot.read"]`，重复、缺失或额外权限均拒绝）与 `sideEffect: "none"`（只读声明；写副作用不在本 API 内）。未知字段、不兼容 API 版本与非法版本号在安装前拒绝。
+2. **分组摘要与排序**：CSV/TSV 能力可声明 `group: {"by": [...], "aggregate": "count|sum|avg|min|max"}` 并使用 `view: "summary"`；`by` 必须是 `labels` 的唯一子集。结果返回匹配总行数、分组数、每组数值、计数与前 8 个原始行号；`order: "file|value-asc|value-desc"` 控制明细或分组排序，摘要默认 `value-desc`，明细默认文件顺序。`bars`、`table`、`list` 与文本/语音能力保持兼容。
+3. **统一能力元数据**：状态与结果暴露 `provider: "builtin.declarative"`、`api`、`permissions`、`sideEffect: "none"`、`cancelable: true`、`undo: ["revoke", "uninstall"]` 与固定上限（1 MiB / 10,000 行 / 展示 60 行）。能力中心在安装与授权确认前展示输入规则、分组、权限、无副作用、提供者和撤销方式；结果固定到画布后，撤权、版本变化或卸载仍会使旧卡片不可用。
+4. **边界与验证**：本增量仍是声明式数据变换，不执行第三方脚本、不联网、不写文件、不加载外部模型，也不包含任意第三方代码隔离、包签名或生产账户体系。`node --test agentic-os/tests/extensions.test.js` 覆盖 API 2 权限/副作用拒绝、未知版本、分组聚合、排序、证据行、生命周期与撤销级联；`node agentic-os/scripts/sdk.mjs validate|run sdk/examples/quality-groups.autos.json sdk/examples/metrics.csv` 验证离线 CLI；`python scripts/demos/25-capabilities.py --check` 用真实浏览器核对导入、授权、摘要、固定与撤权失效。去掉 `--check` 可重新录制。
+
+## 下一轮 · 产品统一 / One product
+
+切换工具时，用户不必重新交代目标、寻找证据、重做修改或重复授权。已完成统一操作语言与视觉层级、已核对文字交接、双工只读语音核查（A11）、SDK API 2 声明式能力总线（A22/A14）以及 IntentProcess 闭环进程台账（跨运行时记录查询/能力/目标/订阅/检查点与撤权/版本失效）；下表中的增量仍需按阶段建设并保留可复现示例与未验证边界。
+
+### Unified command language and handoffs
+
+**P0 阶段验收：一套命令词表、一套系统视觉层级，以及可在工具间交接的已核对文字。** [实录](demos/23-unified.gif) · [共用命令目录](../agentic-os/public/workspace-entry.js) · [文字交接](../agentic-os/public/handoff.js) · [系统视觉层](../agentic-os/public/system.css) · [复验脚本](../scripts/demos/23-unified.py)
+
+1. **一套命令词表**：`workspace-entry.js` 统一维护规范名称（首页、检索资料、工作画布、证据与时间、持续意图、主动发现、创作室、能力中心、闭环进程、核对预算、后台任务、控制中心）及中英文别名。桌面 dock、`Ctrl+K` 命令面板、各页标题、首页建议、检索/工作画布/持续意图输入框与全局面板都使用同一目录；旧说法（如「查找资料」「授权管理」「统一桌面」「画板」）继续作为别名解析。普通文本只作为查询，不自动变成扩展调用。
+2. **一套视觉层级**：系统页共享深色顶栏、同一条品牌与页面动作高度、统一的重点色、焦点框、主按钮和页面标题区（`kicker + h1 + actions`）。桌面模式下由左侧 dock 承担导航，页内重复的目的地链接隐藏；网页模式仍显示同一组规范名称。浅色工作区（预算、后台任务）和创作室只保留正文区域原有风格，顶栏与页面层级保持一致。
+3. **已核对文字交接**：在系统页选中证据、转写或笔记文字时出现同一组操作：`查找资料`（最多 240 字）、`作为画面线索`（最多 80 字且单行）、`送到工作画布`（最多 4000 字）以及适用于目标语句的 `持续关注`。全局面板在听写、临时选区和图片描述核对后提供同样名称的操作；主动发现卡片的同期转写也可直接交接。`作为画面线索` 直接打开主动发现的确认框并预填描述，确认目录、提纲和授权后才开始订阅。
+4. **工作画布草稿与边界**：`送到工作画布` 只在当前同源浏览器会话的 `sessionStorage` 保存一次临时草稿，最长 2 分钟，读取即清除；地址只带 `#draft=1`，不携带正文。画布打开未保存的编辑器并明确提示，确认保存后才写入本地笔记；原文件不修改。该交接不读取系统剪贴板、不自动采集活动窗口、不写入索引，也不授予新资料权限；语音仍保持按住说话、松键核对、最长 15 秒的边界。
+5. **复验**：`node --test agentic-os/tests/workspace-entry.test.js agentic-os/tests/handoff.test.js` 覆盖规范名称、别名、范围隔离和一次性草稿；`python scripts/check-panel-handoff.py` 用 Chrome 和桩化的 Electron 桥核对全局面板操作；`python scripts/demos/23-unified.py --check` 在独立临时工作区用真实 Chrome 核对 dock/面板、证据选区、画布草稿与主动发现预填。去掉 `--check` 可重新录制，画面为本地合成资料，字幕与鼠标标记来自录制工具，不调用模型或网络。
+
+**范围**：本增量完成操作语言、系统 chrome 与文字交接，不包含自由快捷键重映射、跨设备同步、多用户主题、在线账户或自动选择目标资料。保存笔记、订阅画面或写入文件仍需各自明确确认。
+
+### Closed-loop intent process ledger
+
+**IntentProcess 首个增量：跨运行时记录意图、来源版本与失效级联。** [实录](demos/27-closed-loop.gif) · [进程台账](../agentic-os/server/closed-loop.js) · [进程页面](../agentic-os/public/loop.js) · [复验脚本](../scripts/demos/27-closed-loop.py)
+
+1. **统一台账**：`/api/loop` 暴露进程列表、单条追溯、取消与继续；SQLite 保存进程（`kind/origin/goal/status/scope/output/invalidated_reason`）、引用（`evidence` / `target`、来源标识、文件/媒体哈希、行号、标签）与事件。所有写入随各子系统事务/串行入口执行；列表与上限保护界面，不替代各子系统原有存储与版本校验。
+2. **运行时接入**：检索查询记录 `kind=query` 与画布区块证据；能力运行记录 `kind=capability` 与能力/文件双引用；持续意图创建/调整/复核记录 `kind=goal|decision` 与目标/来源引用；主动发现订阅与确认记录 `kind=watch|decision`；检查点记录 `kind=history` 与决定依据。来源引用与对象引用分开，目标引用不冒充证据。
+3. **失效级联与重新校验**：撤权立即级联标记依赖进程 `source_revoked`；扫描后文件哈希变化在下一次读取时标记 `source_changed`；停止目标/订阅、删除检查点、撤销/卸载能力通过目标引用级联（`goal_stopped`、`watch_stopped`、`checkpoint_deleted`、`capability_revoked`、`capability_uninstalled`）。失效或取消是终态，重新授权不会复活旧进程；已取消进程不被后续失效覆盖。
+4. **继续与界面**：**闭环进程** 页面（`Ctrl+K` 与 dock 入口）展示统计、进程列表、引用与事件时间线；`继续工作` 仅对未失效、未取消进程有效，返回所属页面并按当前授权/版本重新核对（检索页按当前数据重跑只读查询），不重放写入或批准。`取消` 只结束进程，不撤销授权、不删除检查点。390px 视口保持无横向滚动。
+5. **边界与复验**：台账仅引用既有授权与存储，不新增外部权限、不做跨工作区同步、不自动执行任何动作，也不能替代各子系统对版本/授权的二次校验。`node --test agentic-os/tests/closed-loop.test.js` 覆盖查询、能力、目标、订阅/确认、检查点、撤权/版本变化/停止/删除失效、取消终态与 409 冲突；`python scripts/demos/27-closed-loop.py --check` 在真实 Chrome 中验证查询→能力→撤权→全部失效与无横向滚动；去掉 `--check` 可重录。新增 dock 入口后 `23-unified.py` 同步为 10 项导航。
+
+### Comparison and next increments
+
+**对标结论**：AutOS 的差异化是“本地优先 + 证据可追溯 + 权限可撤销 + 写入必确认”的内容工作空间；不照搬像素级 GUI 自动点击。MiG-NJU/MiniSkydive、Valen-Team/open-skydive、Rikinshah787/open-skydive、saadkamal/opensky 及 Pipecat/LiveKit Agents/Moshi 在以下维度值得吸收，但必须按 AutOS 的授权与证据模型落地：
+
+| 维度 | 外部参考 | AutOS 当前基础 | 待建设内容 |
+| --- | --- | --- | --- |
+| 实时流式 ASR | MiniSkydive 使用 SenseVoice-Small int8 + VAD，partial 约 20ms；open-skydive 支持 Sherpa-ONNX Zipformer、Whisper Base + Silero VAD | 常驻 SenseVoice int8 worker 已实现（Whisper 降级）；PCM 预录 + 约 0.25 秒 partial 节流，短片段推理约 0.08 秒；见 [第 26 号实录](demos/26-perception.gif) | 更多语言/声学包与预热基准、把 partial 延迟压到 <150ms 的进一步优化 |
+| 语音回话 / TTS | open-skydive 离线语音提示、耳机模式打断、播报时暂停麦克风；Pipecat/LiveKit/Moshi 全双工音频/打断 | 可选本地系统 TTS 摘要播报已实现（默认关闭、播报时暂停采集防回声、`Esc`/失焦停止） | 耳机模式语音回听打断与更自然的语音交互回合 |
+| 感知范围 / 局部画面 | open-skydive 可选显示器或裁剪区域并显示蓝色指针；MiniSkydive 连续看屏幕与屏幕历史；open-skydive 本地 UIA/AT-SPI 控件读取 | 授权显示器/局部区域一次性快照 + 本地 RapidOCR + 交接操作已实现；界面显示选区范围与行数，默认不持续录屏 | 更丰富 OCR 版面/表格结构、只读无障碍树/控件证据；连续屏幕历史仍不默认提供 |
+| 主动发现 / 后台事件源 | MiniSkydive watch 屏幕与后台帧；open-skydive 实验性后台只读浏览器查找 | A18–A20 已覆盖指标目标与新视频订阅；事件源偏窄 | 统一 Watch 契约与更多事件源：授权文档/表格变更、授权网页快照差异、未完成草稿停留、Board/History 引用冲突、任务结果待审；预算/有效期/静默/忽略/退订，不自动写原件 |
+| 能力生态 / 连接器 | MiniSkydive MCP Server + `SKILL.md`；open-skydive MCP、多模型连接、Saved workflows | SDK API 2 声明式只读能力（分组摘要/排序/显式权限与无副作用）；无标准协议连接器 | 只读 MCP/Skill 连接器：显式工具白名单、来源/权限/成本/超时、导入安装与授权分离、调用前展示目标与参数；提供者总线替换 `builtin.declarative` 与只读 `mcp`；可选本地只读 MCP Server |
+| 无障碍/控件与 GUI 边界 | open-skydive 本地控件读取、控制编号、Dual 验证、接管鼠标；Rikinshah open-skydive 决策模型与批准/取消 | 有前台窗口选区与只读桌面能力；明确不做默认 GUI 点击 | 先做只读无障碍树/UIA 快照与控件证据，不默认模拟点击；后续受控写入须独立权限、确认与审计；不照搬任意 GUI 自动操作 |
+| 记忆与跨应用连续性 | MiniSkydive “电脑边界即记忆边界”按时间回忆；open-skydive Saved workflows | 有证据时间线、检查点、目标与个人偏好；跨工具“继续昨天的工作”仍弱 | 持久化当前任务上下文/工作流（目标、证据、草稿、未完成事项）；A19 跨应用映射区分事实、推断、冲突、缺失证据并定位授权版本；重启恢复不重放外部副作用 |
+| 算力与硬件 | open-skydive 本地模型预热/语音资源协调；Moshi 低延迟音频栈 | A18 已验证 CPU；GPU/NPU 未实测 | 设备探测、实际可用性与资源占用显示、抢占/恢复/峰值内存基准；未测硬件不标支持；保留 CPU 降级路径 |
+| 移动端/远程 | MiniSkydive Android；Rikinshah open-skydive Tailscale 手机实时语音/审批 | 本地桌面优先，无移动 companion | 低优先级；如建设仅做本机/Tailscale 网络下的只读伴随视图与显式审批，默认不把云端实时音频作为路径 |
+
+**优先建设顺序**：
+
+1. **IntentProcess · 闭环进程主干**（**首个增量已实现**）：见 [Closed-loop intent process ledger](roadmap.md#closed-loop-intent-process-ledger) 与 [27-closed-loop.gif](demos/27-closed-loop.gif)。仍待补充：Content 派生图（raw/OCR/转写/embedding/摘要/事实/记忆统一来源版本与级联失效）、ContextFrame 指代消解、后台空闲认知调度、审批/工作流模板与写动作进程适配；当前台账只覆盖查询/能力/目标/订阅/检查点与失效级联，不自动执行操作。
+2. **A11 第三增量 · 本地流式语音与局部画面**（**首个增量已实现**）：见 [Streaming voice, region OCR and local speech](roadmap.md#streaming-voice-region-ocr-and-local-speech) 与 [26-perception.gif](demos/26-perception.gif)。仍待补充：更完整的延迟/内存基准、耳机模式语音打断与更多 OCR 版面能力；默认不常驻监听、不连续录屏、不默认上传音频。
+3. **A14 + A22 · 只读 MCP/Skill 连接器与提供者总线**：先实现只读工具白名单连接器与 `provider: "mcp.readonly"`；工具参数预览、授权绑定文件/工作区版本、超时与取消、撤权/卸载级联、审计记录。验收：不兼容版本拒绝、未授权工具/写工具拒绝、跨工作区隔离、假 MCP 服务器与真实 Electron/Chrome 流程；不包含任意第三方代码隔离、在线签名或生产账户体系。
+4. **A18–A20 · 统一事件源与有边界主动发现**：Watch 契约持久化、统一待审收件箱、上述新增事件源；验收重启、撤权、过期、重复事件、预算耗尽与 390px 视图；服务关闭期间不宣称计算。
+5. **A14/A18/A19 深化**：只读无障碍树/UIA 证据、GPU/NPU 基准与调度、A19 跨应用证据映射；最后再评估本地网络伴随/审批入口。
+
+**深度建设方法**：每项均按“契约与威胁模型 → 兼容/权限门禁与降级 → 本地验证指标 → 真实 Electron/Chrome 流程 → 自动测试 → 统一格式 GIF 与 README 演示索引 → 文档与能力声明同步”推进；验收通过前不更新产品能力声明，未测硬件、第三方运行时、签名与账户等始终保留为明确未验证项。
 
 ## 三条端到端交付标准
 
