@@ -139,7 +139,7 @@ def run(root,driver):
         expect(page.locator('#cards article')).to_have_count(1)
         expect(page.locator('#cards')).to_contain_text(habit)
         hold('The report is editable. The standing goal is still active.',1700)
-        click('a[href="/history.html"]','Follow my decision back to its source.')
+        click('#autos-dock a[href="/history.html"]','Follow my decision back to its source.')
         click('#timeline','Open the decision timeline.')
         expect(page.locator('#detail h2')).to_contain_text('暂停扩大灰度')
         expect(page.locator('#detail')).to_contain_text('236ms')

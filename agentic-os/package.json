@@ -4,7 +4,7 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "AutOS · 智行 OS — local dynamic workspace service and shell",
+  "description": "MindLoom OS · 灵犀 — local dynamic workspace service and shell",
   "engines": {
     "node": ">=22.13.0"
   },

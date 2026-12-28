@@ -120,7 +120,7 @@ def run(root,browser):
         expect(at('#detail h2')).to_have_text(first)
         hold('The earlier decision still explains why 184 ms mattered.',1350)
         if not CHECK:
-            movie.hold('AutOS: which decisions depend on a corrected measurement?',1150)
+            movie.hold('MindLoom: which decisions depend on a corrected measurement?',1150)
             movie.frames.insert(0,movie.frames.pop())
             movie.times.insert(0,movie.times.pop())
         page.set_viewport_size({'width':390,'height':844})

@@ -52,7 +52,7 @@ with TemporaryDirectory(prefix='autos-board-') as temp:
             assert result['media']['indexed']==1, result['media']
             shot=result['surface']['sections'][0]['items'][0]
             post('canvas',{**shot,'action':'cite'})
-            page.click('a[href="/board.html"]')
+            page.click('#autos-dock a[href="/board.html"]')
             page.click('#choices [data-type="trend"]')
             expect(page.locator('#cards pre')).to_contain_text('225')
             page.locator('.series button').first.click()

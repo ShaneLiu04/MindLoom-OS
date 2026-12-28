@@ -116,7 +116,7 @@ export async function createBrief(surface) {
   const {default:PptxGenJS} = await import('pptxgenjs');
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_WIDE';
-  pptx.author = 'AutOS';
+  pptx.author = '灵犀 OS';
   pptx.title = '画布简报';
   const title = clean(surface?.title,48) || '画布简报';
   const pages = paginate(surface?.sections);
@@ -128,7 +128,7 @@ export async function createBrief(surface) {
     const slide = pptx.addSlide();
     slide.background = {color:ink};
     rect(slide,.56,.39,.36,.05,mint);
-    text(slide,`AutOS   /   ${title}`,1.06,.24,11.7,.34,12,mint,true);
+    text(slide,`灵犀 OS   /   ${title}`,1.06,.24,11.7,.34,12,mint,true);
     text(slide,page.title,.55,.7,10.2,.68,29,white,true);
     if (page.unit) text(slide,page.unit,10.9,.82,1.86,.4,15,mint,true,'right');
     if (page.clip) mediaSlide(slide,page.clip);

@@ -53,6 +53,8 @@ with TemporaryDirectory(prefix='autos-sdk-') as temp:
             page.keyboard.press('ArrowDown')
             page.keyboard.press('Enter')
             expect(page.locator('#output>div')).to_have_count(2)
+            page.wait_for_timeout(3600)
+            expect(page.locator('#output>div')).to_have_count(2) # a background poll keeps the result
             page.click('#pin')
             page.click('#accept')
             page.click('#surface a')

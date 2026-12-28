@@ -62,7 +62,7 @@ function audit(job) {
 function download(job) {
   const content = `${job.file} · V${job.version}\nCraft ID: ${job.craftId}\n\n${job.output}`;
   const link = el('a','');
-  link.download = `AutOS-${job.id}.txt`;
+  link.download = `MindLoom-${job.id}.txt`;
   link.href = URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
@@ -106,7 +106,7 @@ function render(jobs) {
     if (index===stages.indexOf(job.state)) step.className = 'now';
     steps.append(step);
   });
-  detail.append(heading,el('div',job.craftId ? `Craft ID  ${job.craftId}` : `AutOS ID  ${job.id}`,'identity'),steps);
+  detail.append(heading,el('div',job.craftId ? `Craft ID  ${job.craftId}` : `灵犀 OS ID  ${job.id}`,'identity'),steps);
   const actions = el('div','');
   actions.className = 'actions';
   const decide = action => send({action,id:job.id,craftId:job.craftId});

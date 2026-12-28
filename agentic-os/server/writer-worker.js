@@ -36,7 +36,7 @@ process.on('message',async ({id,system,user})=>{
     const reusedTokens=matched?Math.max(0,Math.min(retained,prefix.length-inputTokens)):0;
     process.send({id,text,usage:{inputTokens,outputTokens,reusedTokens,promptTokens:tokens.length}});
   } catch (error) {
-    console.error('AutOS writer:',error.name);
+    console.error('灵犀 OS writer:',error.name);
     process.send({id,error:true});
   }
 });

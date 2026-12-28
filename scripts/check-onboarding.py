@@ -30,7 +30,7 @@ def check(browser,profile):
             page.goto(url)
             if profile=='native':
                 page.click('#language')
-            expect(page.locator('#autos-dock')).to_have_count(int(profile=='native'))
+            expect(page.locator('#autos-dock')).to_have_count(1)
             page.locator('#suggestions button',has_text='Review Xingzhou' if profile=='native' else '复盘星舟项目').click()
             point=page.locator('[data-type=trend] [data-evidence][title*="69.8"]').first
             point.click()

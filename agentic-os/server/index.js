@@ -19,6 +19,9 @@ import { Compute } from './compute.js';
 import { Activity } from './activity.js';
 import { Extensions } from './extensions.js';
 import { ClosedLoop } from './closed-loop.js';
+import { Talk } from './talk.js';
+import { Mind } from './mind.js';
+import { Apps } from './apps.js';
 import { seedWorkspace } from './seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -78,8 +81,8 @@ async function readBody(req) {
   }
 }
 
-export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isolated = false, craft = false, desktop=false,
-  system = false, studio = false, media = studio || system, canvas = media || system, exportDir, webUrls, webFetch } = {}) {
+export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isolated = false, craft = false,
+  system = false, studio = false, media = studio || system, canvas = media || system, exportDir, webUrls, webFetch, mind = false, apps = false, now } = {}) {
   const demoMode = demo ?? (process.env.AGENTICOS_SEED_DEMO === '1' || process.argv.includes('--demo'));
   // Product startup never writes demo fixtures into a real workspace.
   // Demo mode is explicit (--demo / AGENTICOS_SEED_DEMO=1) and uses an isolated demo/ namespace.
@@ -105,8 +108,8 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
     space.goals=new GoalRuntime(board,history);
     space.compute=new Compute();
     if (space.media) space.media.compute=space.compute;
-    space.compute.reclaim=()=>{
-      const reclaimed=space.media?.reclaim();
+    space.compute.reclaim=task=>{
+      const reclaimed=space.media?.reclaim(task);
       if (!editor.writer.stats().busy) void editor.writer.clear();
       return reclaimed;
     };
@@ -130,6 +133,47 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
       return 'local-owner';
     }
   })();
+
+  // Canvas and conversation share one recorded path: same grants, same ledger, same evidence.
+  const contentCommand=async(command,origin)=>{
+    const loop=space.closedLoop;
+    const intent=command.action==='ask' && typeof command.intent==='string'?command.intent.trim():'';
+    const stop=/^(?:stop|cancel|停止|取消)[。.!！]?$/i.test(intent);
+    let proc=null;
+    if (loop && intent && intent.length<=240 && !stop) proc=loop.begin({kind:'query',origin,goal:intent});
+    let result;
+    try { result=await space.command(command); }
+    catch (err) { if (proc) loop.complete(proc.id,{status:'blocked',summary:err.message}); throw err; }
+    if (command.action==='access') {
+      control.exports.record('local-source',command.allowed?'granted':'revoked',{id:command.id});
+      if (loop && !command.allowed && typeof command.id==='string')
+        loop.invalidateSource(command.id,'source_revoked');
+    }
+    if (proc) {
+      const refs=[];
+      for (const section of result.surface?.sections||[]) for (const item of section.items||[]) {
+        if (!item.id || !item.hash || String(item.id).startsWith('web-')) continue;
+        refs.push({kind:section.type==='media'?'document':'document',sourceId:item.id,
+          name:item.name||item.source||item.label||'',hash:item.hash,line:item.line||0,
+          label:(item.label||item.title||item.name||'').slice(0,120)});
+        if (item.mediaId && item.mediaId!==item.id)
+          refs.push({kind:'media',sourceId:item.mediaId,name:item.source||item.name||'',
+            hash:item.hash,line:0,label:(item.label||item.title||'').slice(0,120)});
+      }
+      loop.refs(proc.id,refs);
+      loop.complete(proc.id,{status:'completed',
+        summary:`${result.surface?.sections?.length||0} 个区块 · ${refs.length} 条依据`,
+        output:{type:'query',surfaceId:result.version??null,title:result.surface?.title||''}});
+      result.processId=proc.id;
+    }
+    return result;
+  };
+  const talk=system?new Talk(space,async intent=>(await contentCommand({action:'ask',intent},'talk')).surface,{board,clock:now,
+    mind:mind?(mind===true?new Mind({dir:data===':memory:'?null:data}):mind):null,apps:apps?(apps===true?new Apps():apps):null}):null;
+  if (talk?.mind?.local) talk.mind.local.free=()=>{
+    if (space.compute.free()<4*2**30) space.compute.reclaim('voice'); // indexing waits; a conversation does not
+    return space.compute.free();
+  };
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -217,6 +261,48 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
               result.processId=proc.id;
             }
             return sendJson(res,200,result);
+          }
+          if (talk && pathname==='/api/mind') {
+            if (!talk.mind) return sendJson(res,200,{mode:'off',local:null,name:null,ready:false});
+            if (req.method==='GET') {
+              if (!talk.mind.ready) void talk.mind.warm();
+              return sendJson(res,200,talk.mind.status());
+            }
+            if (req.method!=='POST') return sendJson(res,405,{error:'Use GET or POST'});
+            const command=await readBody(req)??{};
+            if (command.action==='test') return sendJson(res,200,await talk.mind.warm().then(()=>talk.mind.test()));
+            if (command.action==='forget') return sendJson(res,200,talk.mind.forget());
+            const status=talk.mind.configure(command);
+            void talk.mind.warm();
+            return sendJson(res,200,status);
+          }
+          if (talk && pathname==='/api/report' && req.method==='POST') {
+            const {file,name}=await talk.file();
+            control.exports.record('report','downloaded',{pages:talk.dialogue.report()?.pages.length});
+            res.writeHead(200,{'content-type':'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+              'content-disposition':`attachment; filename="MindLoom.pptx"; filename*=UTF-8''${encodeURIComponent(name)}.pptx`,'cache-control':'no-store'});
+            return res.end(file);
+          }
+          if (talk && pathname==='/api/talk') {
+            if (req.method!=='POST') return sendJson(res,405,{error:'Use POST'});
+            if (req.headers['content-type']==='application/octet-stream') {
+              const chunks=[];
+              let size=0;
+              for await (const chunk of req) {
+                size+=chunk.length;
+                if (size>262144) return sendJson(res,413,{error:'音频片段过大'});
+                chunks.push(chunk);
+              }
+              return sendJson(res,200,talk.audio(url.searchParams.get('id'),new Uint8Array(Buffer.concat(chunks))));
+            }
+            const body=await readBody(req)??{};
+            if (body.action==='say') {
+              if (typeof body.text!=='string' || !body.text.trim() || body.text.length>200) return sendJson(res,400,{error:'朗读内容无效'});
+              const wav=await talk.speaker.wav(body.text);
+              res.writeHead(200,{'content-type':'audio/wav','cache-control':'no-store'});
+              return res.end(wav);
+            }
+            return sendJson(res,200,await talk.request(body));
           }
           if (system && space.closedLoop && pathname==='/api/loop') {
             if (req.method==='GET') {
@@ -389,7 +475,7 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
             res.writeHead(200,{
               'content-type':command.format==='md'?'text/markdown; charset=utf-8':
                 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-              'content-disposition':`attachment; filename="AutOS.${command.format}"`,
+              'content-disposition':`attachment; filename="MindLoom.${command.format}"`,
               'cache-control':'no-store'
             });
             return res.end(file);
@@ -404,7 +490,7 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
             await space.exportSurface(version);
             res.writeHead(200,{
               'content-type':'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-              'content-disposition':'attachment; filename="AutOS.pptx"',
+              'content-disposition':'attachment; filename="MindLoom.pptx"',
               'cache-control':'no-store'
             });
             return res.end(file);
@@ -414,36 +500,7 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
           if (pathname==='/api/canvas' && req.method==='GET') return sendJson(res,200,await space.state());
           if (pathname==='/api/canvas' && req.method==='POST') {
             const command=await readBody(req) ?? {};
-            const loop=space.closedLoop;
-            const intent=command.action==='ask' && typeof command.intent==='string'?command.intent.trim():'';
-            const stop=/^(?:stop|cancel|停止|取消)[。.!！]?$/i.test(intent);
-            let proc=null;
-            if (loop && intent && intent.length<=240 && !stop) proc=loop.begin({kind:'query',origin:'canvas',goal:intent});
-            let result;
-            try { result=await space.command(command); }
-            catch (err) { if (proc) loop.complete(proc.id,{status:'blocked',summary:err.message}); throw err; }
-            if (command.action==='access') {
-              control.exports.record('local-source',command.allowed?'granted':'revoked',{id:command.id});
-              if (loop && !command.allowed && typeof command.id==='string')
-                loop.invalidateSource(command.id,'source_revoked');
-            }
-            if (proc) {
-              const refs=[];
-              for (const section of result.surface?.sections||[]) for (const item of section.items||[]) {
-                if (!item.id || !item.hash || String(item.id).startsWith('web-')) continue;
-                refs.push({kind:section.type==='media'?'document':'document',sourceId:item.id,
-                  name:item.name||item.source||item.label||'',hash:item.hash,line:item.line||0,
-                  label:(item.label||item.title||item.name||'').slice(0,120)});
-                if (item.mediaId && item.mediaId!==item.id)
-                  refs.push({kind:'media',sourceId:item.mediaId,name:item.source||item.name||'',
-                    hash:item.hash,line:0,label:(item.label||item.title||'').slice(0,120)});
-              }
-              loop.refs(proc.id,refs);
-              loop.complete(proc.id,{status:'completed',
-                summary:`${result.surface?.sections?.length||0} 个区块 · ${refs.length} 条依据`,
-                output:{type:'query',surfaceId:result.version??null,title:result.surface?.title||''}});
-              result.processId=proc.id;
-            }
+            const result=await contentCommand(command,'canvas');
             return sendJson(res,200,result);
           }
           return sendJson(res,404,{error:'当前为隔离的内容空间'});
@@ -531,7 +588,7 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
       if (system && abs.endsWith('.html')) {
         const html=fs.readFileSync(abs,'utf8');
       return res.end(html.replace(/<\/body>|<\/html>/i,
-        `<link rel="stylesheet" href="/system.css"><link rel="stylesheet" href="/dock.css"><script type="module" src="/dock.js${desktop?'?desktop':''}"></script>$&`));
+        `<link rel="stylesheet" href="/dock.css"><script type="module" src="/dock.js"></script>$&`));
       }
       fs.createReadStream(abs).pipe(res);
       return;
@@ -547,12 +604,13 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
     server.once('close',()=>control.close());
     server.once('close',()=>editor.close());
     server.once('close',()=>space.close());
+    if (talk) server.once('close',()=>talk.close());
   }
   if (tasks) {
     const timer = setInterval(()=>{
       if (space?.restoring) return;
       try { tasks.tick(); }
-      catch (error) { console.error('[AutOS] 任务对账失败',error.message); }
+      catch (error) { console.error('[灵犀 OS] 任务对账失败',error.message); }
     },350);
     timer.unref();
     server.once('close',()=>clearInterval(timer));
@@ -807,12 +865,12 @@ function launch(flags,portOverride) {
     webUrls:canvas && process.env.AUTOS_WEB_URLS?JSON.parse(process.env.AUTOS_WEB_URLS):[]};
   const { server, kernel } = createAppServer(examples ? {
     ...controls,
-    demo:false, isolated:true, llmOptions, craft, canvas, media, studio,
+    demo:false, isolated:true, mind:system, llmOptions, craft, canvas, media, studio,
     workspaceDir:sampleRoot,
     dataDir:path.join(os.homedir(),'.autos',sampleDir)
-  } : {...controls,demo, llmOptions, craft, canvas, media, studio, isolated:canvas && flags.includes('--sample-archive')});
+  } : {...controls,mind:system,demo, llmOptions, craft, canvas, media, studio, isolated:canvas && flags.includes('--sample-archive')});
   server.listen(port, '127.0.0.1', () => {
-    console.log(`AutOS · 智行 OS 已启动: http://127.0.0.1:${server.address().port}`);
+    console.log(`灵犀 OS · MindLoom 已启动: http://127.0.0.1:${server.address().port}`);
     console.log(`模式: ${examples ? 'EXAMPLES' : demo ? 'DEMO' : 'REAL'} · ${kernel.llm.modelId}`);
   });
 }

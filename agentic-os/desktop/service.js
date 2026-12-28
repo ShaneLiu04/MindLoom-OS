@@ -24,9 +24,9 @@ fs.mkdirSync(dataDir,{recursive:true,mode:0o700});
 const [a,b]=[workspaceDir,dataDir].map(p=>fs.realpathSync(p)+path.sep);
 if (a.startsWith(b)||b.startsWith(a)) throw Error('Keep the workspace and data separate');
 const craft=['AutOSWorker.class','java.args'].every(name=>fs.existsSync(path.join(appRoot,'build/craft',name)));
-const app=createAppServer({workspaceDir,dataDir,isolated:true,system:true,desktop:true,craft,
+const app=createAppServer({workspaceDir,dataDir,isolated:true,system:true,desktop:true,craft,mind:true,apps:true,
   demo:false,llmOptions:{offline:true},exportDir:env.AUTOS_EXPORT_DIR});
-app.server.on('error',error=>{console.error('AutOS listener:',error.code);process.exit(1);});
+app.server.on('error',error=>{console.error('灵犀 OS listener:',error.code);process.exit(1);});
 app.server.listen(Number(process.argv[2]||0),'127.0.0.1',()=>{
   if (process.connected) process.send({port:app.server.address().port});
 });

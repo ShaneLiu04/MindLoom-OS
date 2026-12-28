@@ -10,3 +10,4 @@ Pillow==12.3.0
 tokenizers==0.22.2
 sherpa-onnx==2.0.4
 rapidocr-onnxruntime==1.4.4
+pypinyin==0.56.0

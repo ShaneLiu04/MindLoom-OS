@@ -31,7 +31,7 @@ function render() {
   $('capabilities').textContent=[
     writer || t('手工编辑','Manual editor'),
     media?.degraded?t(`${media.degraded} 项媒体降级`,`${media.degraded} media items degraded`):null,
-    craft?'AutOS Craft':t('未接入任务引擎','Task engine not configured'),
+    craft?'灵犀 OS Craft':t('未接入任务引擎','Task engine not configured'),
     current.exports?t('目录已授权','Export grant active'):t('批量写入已关闭','Batch writes blocked')
   ].filter(Boolean).join('  /  ');
   const options=[

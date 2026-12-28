@@ -1,4 +1,4 @@
-"""Interactive Windows smoke test. Record only the demo Notepad and AutOS windows."""
+"""Interactive Windows smoke test. Record only the demo Notepad and MindLoom windows."""
 import ctypes
 import os
 from pathlib import Path
@@ -148,7 +148,7 @@ def run(folder, host, desktop, source):
 
     capture(notepad, 1450, "Notepad", "Can I afford this trip? I already have the plan open.")
     panel = invoke()
-    capture(panel, 1500, hotkey, "Bring up AutOS. It hasn’t read the document.")
+    capture(panel, 1500, hotkey, "Bring up MindLoom. It hasn’t read the document.")
     choose(cancel=True)
     capture(panel, 1250, "Ctrl + O  /  Esc", "Cancel the file picker. Nothing is shared.")
     choose()
@@ -176,7 +176,7 @@ def run(folder, host, desktop, source):
     panel = invoke()
     capture(panel, 1350, hotkey, "Reopen the panel. The previous context is gone.")
     choose(cancel=True)
-    capture(panel, 1300, "Ctrl + O  /  Esc", "AutOS asks me to choose a file again, with no previous grant.")
+    capture(panel, 1300, "Ctrl + O  /  Esc", "MindLoom asks me to choose a file again, with no previous grant.")
     back()
     capture(notepad, 1300, "Esc", "My original plan is unchanged.")
     assert source.read_bytes() == (APP / "examples" / "杭州.md").read_bytes()

@@ -1,8 +1,8 @@
-# AutOS runtime
+# MindLoom runtime
 
 **English** · [简体中文](README.zh-CN.md) · [Product demos](../README.md)
 
-AutOS is licensed under [Apache-2.0](../LICENSE). See [NOTICE](../NOTICE) for attribution. Optional external backends, model weights and dependencies retain their own licenses.
+MindLoom is licensed under [Apache-2.0](../LICENSE). See [NOTICE](../NOTICE) for attribution. Optional external backends, model weights and dependencies retain their own licenses.
 
 ## Choose a workspace
 
@@ -26,7 +26,7 @@ For your own data, run `node server/index.js --studio`, `--media`, `--canvas` or
 The Java adapters use the production classes from a compatible local backend (not bundled). Set `$runtime` to its root. The adapter discovers the package containing `craft/CraftEngine.class` under `backend/target/classes` and compiles the two worker sources against it. You need JDK 17 and Maven. If `CraftEngineHelpersTest` has already run in that build, the preparation script can use its resolved classpath and exclude test classes. Otherwise generate the runtime classpath:
 
 ```powershell
-$runtime = 'D:\AutOS-Runtime'
+$runtime = 'D:\MindLoom-Runtime'
 $cp = Join-Path $env:TEMP 'autos-runtime.txt'
 mvn.cmd -f "$runtime\backend\pom.xml" compile dependency:build-classpath "-Dmdep.outputFile=$cp" "-DincludeScope=runtime"
 python ../scripts/prepare-craft.py $runtime --classpath $cp

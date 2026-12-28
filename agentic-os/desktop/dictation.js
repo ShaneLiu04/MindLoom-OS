@@ -10,7 +10,8 @@ function attachDictation(api,field,hooks={}) {
   }
   const streamMode=!!(api.streamVoice&&api.streamAudio&&api.streamPreview&&api.streamFinish);
   const duplexSupported=!!api.beginVoice&&(streamMode||!!(api.finishUtterance&&api.previewVoice));
-  if (duplexBtn) duplexBtn.hidden=!duplexSupported;
+  if (duplexBtn) duplexBtn.hidden=!duplexSupported&&!api.capsule;
+  if (duplexBtn&&api.capsule) duplexBtn.textContent='对话 F9';
   let active, session, duplexEpoch=0, ttsSpeaking=false;
   window.addEventListener('autos-tts',event=>{ttsSpeaking=!!event.detail?.speaking;});
 
@@ -461,6 +462,7 @@ function attachDictation(api,field,hooks={}) {
     }
   }
   function toggleDuplex() {
+    if (api.capsule) { cancelTalk(); return void api.capsule(); }
     if (session) stopDuplex('已停止持续倾听');
     else void startDuplex();
   }

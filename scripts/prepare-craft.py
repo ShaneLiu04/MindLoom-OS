@@ -1,4 +1,4 @@
-"""Compile AutOS adapters against a trusted local Java runtime without modifying it."""
+"""Compile MindLoom adapters against a trusted local Java runtime without modifying it."""
 import argparse
 import os
 from pathlib import Path

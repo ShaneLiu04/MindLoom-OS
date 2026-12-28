@@ -2,27 +2,38 @@
 import argparse
 import base64
 from html import escape
-from io import BytesIO
 from pathlib import Path
 
-from PIL import Image
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "docs/assets"
 ART.mkdir(parents=True, exist_ok=True)
 (ROOT / "build").mkdir(exist_ok=True)
-ink, muted, line = "#122c43", "#425d72", "#c6d6e2"
-teal, blue, amber = "#006b63", "#2859a5", "#98500a"
+ink, muted, line = "#1d1d1f", "#5c5c62", "#d6d6db"
+teal, blue, amber = "#1d1d1f", "#0062cc", "#a34a00"
 FONT = "Segoe UI, Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif"
 
 
+SQUARE = "M36 32C58.500 32 64 37.500 64 60S58.500 88 36 88 8 82.500 8 60 13.500 32 36 32Z"
+
+
+def mark(ink="#111113", accent="#0a6cff", both="#ffffff"):
+    """Speech (circle) meets interface (square). Where they overlap, both are true at once."""
+    return (f'<path d="{SQUARE}" fill="{ink}"/><circle cx="61" cy="35" r="27" fill="{accent}"/>'
+            f'<clipPath id="meet"><path d="{SQUARE}"/></clipPath>'
+            f'<circle cx="61" cy="35" r="27" fill="{both}" clip-path="url(#meet)"/>')
+
+
 def logo():
-    return '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="AutOS">
-<rect width="96" height="96" rx="25" fill="#0b2336"/>
-<path d="M12 75 43 18h14L26 75Z" fill="#75efdb"/>
-<path d="m42 75 16-30 24 30H66l-6-8-4 8Z" fill="#f4fcff"/>
-<circle cx="73" cy="26" r="6" fill="#ff9c81"/></svg>'''
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="MindLoom OS">
+{mark()}</svg>'''
+
+
+def icon():
+    """The desktop icon needs its own ground: taskbars are light or dark."""
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><path d="M48 0C83 0 96 13 96 48S83 96 48 96 0 83 0 48 13 0 48 0Z" fill="#fff"/>
+<g transform="translate(16.500 16.500) scale(.656)">{mark()}</g></svg>'''
 
 
 class Diagram:
@@ -33,10 +44,10 @@ class Diagram:
 <title id="title">{escape(self.tr(title))}</title>
 <desc id="desc">{escape(self.tr(subtitle))}</desc>
 <defs><marker id="arrow" orient="auto-start-reverse" markerWidth="8" markerHeight="8" refX="6" refY="4">
-<path d="M1 1 6 4 1 7" fill="none" stroke="#4b7185" stroke-width="1.4"/></marker></defs>''']
-        self.rect(0, 0, 1200, height, "#f3f7fa", "none", 24)
+<path d="M1 1 6 4 1 7" fill="none" stroke="#86868b" stroke-width="1.4"/></marker></defs>''']
+        self.rect(0, 0, 1200, height, "#f5f5f7", "none", 24)
         self.rect(32, 32, 54, 54, ink, "none", 14)
-        self.text(59, 68, number, 24, "#7ef3db", 700)
+        self.text(59, 68, number, 24, "#ffffff", 700)
         self.text(108, 55, title, 31, ink, 700, "start")
         self.text(108, 85, subtitle, 19, muted, 400, "start")
 
@@ -55,11 +66,11 @@ class Diagram:
 
     def edge(self, path, both=False):
         back = ' marker-start="url(#arrow)"' if both else ''
-        self.parts.append(f'<path d="{path}" fill="none" stroke="#4b7185" stroke-width="2.4" '
+        self.parts.append(f'<path d="{path}" fill="none" stroke="#86868b" stroke-width="2.4" '
                           f'marker-end="url(#arrow)"{back}/>')
 
     def card(self, x, y, w, h, title, rows, color=teal, planned=False):
-        self.rect(x, y, w, h, "#fff8eb" if planned else "#fff", "#d29b54" if planned else line, 15, planned)
+        self.rect(x, y, w, h, "#fffaf2" if planned else "#fff", "#d29b54" if planned else line, 15, planned)
         cy = y + (h - 28 * len(rows)) / 2
         self.text(x+w/2, cy+7, title, 23, color, 700, width=w-20)
         for n, row in enumerate(rows):
@@ -75,15 +86,15 @@ class Diagram:
 
 
 def architecture(zh):
-    d=Diagram(zh,"01",("AutOS  /  Runtime architecture","AutOS  /  系统运行架构"),
+    d=Diagram(zh,"01",("MindLoom OS  /  Runtime architecture","灵犀 OS  /  系统运行架构"),
               ("From an instruction to a reviewable change, with the source still intact.",
                "从用户意图到可审阅的变更，原始资料保持不变。"),804)
-    d.card(32,119,336,90,("Intent bar","统一意图入口"),[("Hotkey · Text · Local dictation¹","全局快捷键 · 文字 · 本地听写¹")])
-    d.card(832,119,336,90,("Dynamic surface","动态内容空间"),[("Canvas · Timeline · Studio","画布 · 时间轴 · 创作室")])
+    d.card(32,119,336,90,("Intent bar + Talk","意图入口与对话"),[("Text · Hotkey · Full-duplex voice¹","文字 · 快捷键 · 全双工语音¹")])
+    d.card(832,119,336,90,("Dynamic surface","动态内容空间"),[("Talk · Canvas · Board · Studio","对话 · 检索 · 画布 · 创作室")])
     d.edge("M200 209 V252")
     d.edge("M1000 252 V209")
     d.edge("M832 164 H600 V252")
-    d.text(600,148,("Review · Correct · Stop","审阅 · 纠正 · 停止"),19,muted,600)
+    d.text(600,148,("Interrupt · Correct · Review","插话 · 纠正 · 审阅"),19,muted,600)
     d.card(32,254,336,162,("Intent Runtime","意图运行时"),[
         ("Resolve scope and follow-ups","解析范围与上下文"),
         ("Rules → routing → planning","规则 → 分流 → 规划"),
@@ -106,22 +117,22 @@ def architecture(zh):
         ("Index · extract · verify source versions","索引 · 解析 · 核验来源版本"),
         ("Files · images · speech · timed clips","文件 · 图片 · 语音 · 时间片段")])
     d.card(550,482,284,142,("Local inference","本地推理"),[
-        ("Qwen · CLIP · Whisper","写作 · 图文检索 · 转写"),
+        ("SenseVoice · CLIP · Qwen","语音 · 图文检索 · 写作"),
         ("Optional CPU workers","可选 CPU 工作进程")])
     d.card(860,482,308,142,("Saved state","持久状态"),[
         ("Queries · Layouts · Revisions","查询 · 布局 · 修订"),
         ("SQLite per workspace","按工作区保存至 SQLite")])
     d.rect(32,654,1136,84,ink,"none")
-    d.text(600,688,("Trust & control","信任与控制"),23,"#84f0db",700)
+    d.text(600,688,("Trust & control","信任与控制"),23,"#ffffff",700)
     d.text(600,718,("Source grants    /    Version checks    /    Explicit approval    /    Event history",
-                    "来源授权　 /　 版本复核　 /　 人工审批　 /　 事件记录"),20,"#eff9ff")
-    d.text(34,778,("¹ Requires supported local speech recognition. Arrows show logical flows, not separate OS processes.",
-                   "¹ 听写需本机支持。箭头表示逻辑交互，模块不一定是独立的操作系统进程。"),17,muted,400,"start")
+                    "来源授权　 /　 版本复核　 /　 人工审批　 /　 事件记录"),20,"#d2d2d7")
+    d.text(34,778,("¹ Requires the local speech model. Arrows show logical flows, not separate OS processes.",
+                   "¹ 语音需要先准备本地模型。箭头表示逻辑交互，模块不一定是独立的操作系统进程。"),17,muted,400,"start")
     return d.write("runtime")
 
 
 def content(zh):
-    d=Diagram(zh,"02",("AutOS  /  Content lifecycle","AutOS  /  内容认知与缓存生命周期"),
+    d=Diagram(zh,"02",("MindLoom OS  /  Content lifecycle","灵犀 OS  /  内容认知与缓存生命周期"),
               ("A saved question follows new data. A citation points to an exact version.",
                "语义目录跟随资料更新，证据引用锁定确切版本。"),798)
     d.group(133,("QUERY TIME    /    Answer from the current workspace","前台 · 查询时　 /　 按当前工作区与权限组织内容"))
@@ -137,7 +148,7 @@ def content(zh):
     d.edge("M452 339 V281")
     d.edge("M748 339 V281")
     d.edge("M1044 281 V339",True)
-    d.rect(32,340,850,188,"#e2f4f0","#acd9d1")
+    d.rect(32,340,850,188,"#e8f1ff","#bcd8ff")
     d.text(58,375,("Content store   /   SQLite","工作区内容索引   /   SQLite"),22,teal,700,"start")
     for x,title,rows in [
         (48,("Index","检索索引"),[("FTS5 · Embeddings","FTS5 · 向量"),("Model signature","模型签名")]),
@@ -164,34 +175,19 @@ def content(zh):
     return d.write("content")
 
 
-def screenshot(name,index):
-    with Image.open(ROOT/f"docs/demos/{name}.gif") as gif:
-        gif.seek(index)
-        buf=BytesIO()
-        gif.convert('RGB').crop((0,0,1280,666)).save(buf,"PNG")
-        return "data:image/png;base64,"+base64.b64encode(buf.getvalue()).decode()
-
-
 def hero(page):
-    # Only actual product frames. The desktop chrome and background frame the montage.
-    html='''<style>
-      body{margin:0;background:#081b2c}main{height:560px;width:1600px;position:relative;overflow:hidden;
-      background:radial-gradient(ellipse at 75% 10%,#1f626b,transparent 58%),radial-gradient(ellipse at 20% 80%,#263e66,transparent 46%),#0a1d31}
-      figure{margin:0;position:absolute;background:#172c40;border:1px solid #abbfd259;
-      padding:0 4px 4px;box-shadow:0 15px 58px #0008;border-radius:17px;overflow:hidden}
-      div{font:500 14px/32px "Segoe UI",sans-serif;color:#d6f3fe;padding-left:10px}
-      span{color:#80ecda;letter-spacing:4px;margin-right:14px}
-      img{display:block;width:100%;border-radius:0 0 12px 12px}
-    </style><main>'''
-    for file,index,title,x,y,w,angle in [
-        ('04-sources',13,'Canvas',24,52,780,-4),
-        ('06-writing',6,'Studio',803,51,760,4),
-        ('05-media',58,'Media',385,73,820,0)]:
-        html+=f'''<figure style="width:{w}px;left:{x}px;top:{y}px;transform:rotate({angle}deg)">
-          <div><span>●●●</span>AutOS &nbsp; / &nbsp; {title}</div>
-          <img src="{screenshot(file,index)}"></figure>'''
+    """Two real windows from scripts/shots.py, one light and one dark."""
+    shot=lambda theme,name:"data:image/png;base64,"+base64.b64encode((ROOT/f"build/shots/hero-{theme}/{name}.png").read_bytes()).decode()
     page.goto('about:blank')
-    page.set_content(html+'</main>')
+    page.set_content(f'''<style>
+      body{{margin:0}}main{{position:relative;width:1600px;height:900px;overflow:hidden;background:linear-gradient(160deg,#fbfbfd,#e4e6ec)}}
+      header{{position:absolute;left:92px;top:74px;display:flex;align-items:center;gap:26px}}header svg{{width:96px;height:96px}}
+      h1{{margin:0;font:680 62px/1 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.045em;color:#1d1d1f}}
+      p{{margin:12px 0 0;font:400 25px/1.3 "Segoe UI Variable Text","Segoe UI",sans-serif;color:#5c5c62}}
+      img{{position:absolute;display:block;border-radius:20px;box-shadow:0 0 0 1px #0000001f,0 40px 110px #00000040}}
+    </style><main><header>{logo()}<div><h1>MindLoom OS</h1><p>Talk over your work. Keep the evidence.</p></div></header>
+    <img src="{shot('dark','board')}" style="width:900px;right:-70px;top:300px">
+    <img src="{shot('light','talk')}" style="width:1020px;left:92px;top:232px"></main>''')
     page.locator('main').screenshot(path=ART/'hero.png')
 
 
@@ -200,7 +196,7 @@ if __name__=='__main__':
     parser.add_argument('--browser',default='chrome')
     parser.add_argument('--diagrams-only',action='store_true')
     args=parser.parse_args()
-    (ART/'autos.svg').write_text(logo()+'\n',encoding='utf8')
+    (ART/'logo.svg').write_text(logo()+'\n',encoding='utf8')
     with sync_playwright() as pw:
         browser=pw.chromium.launch(channel=args.browser,args=['--disable-gpu'])
         page=browser.new_page(viewport={'width':1600,'height':900})
@@ -213,6 +209,9 @@ if __name__=='__main__':
                 if overflow:
                     raise ValueError(f"{diagram.name}: {overflow}")
                 page.locator('svg').first.screenshot(path=ROOT/'build'/f'{diagram.stem}.png')
+        tile=browser.new_page(viewport={'width':256,'height':256})
+        tile.set_content('<style>body{margin:0}svg{display:block;width:256px;height:256px}</style>'+icon())
+        tile.screenshot(path=ROOT/'agentic-os/desktop/icon.png',omit_background=True)
         if not args.diagrams_only:
             hero(page)
         browser.close()

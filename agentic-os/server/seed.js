@@ -136,7 +136,7 @@ Harness 包含目标策略、记忆、规划、工具、验证及反馈六层架
 ## References
 
 - OpenAI Skydive, 2026
-- AutOS: Intent-driven, Content-centric, Generative OS
+- 灵犀 OS: Intent-driven, Content-centric, Generative OS
 `;
 
 const PHOTO = `# 照片来源

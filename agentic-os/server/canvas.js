@@ -375,7 +375,7 @@ export class Canvas {
             docs.slice(0,256).map(d=>({id:d.id,text:d.name+' '+d.summary+' '+d.text.slice(0,5000)})));
           const ranks = new Map(ids.map((id,i)=>[id,i]));
           docs.sort((a,b)=>(ranks.get(a.id)??Infinity)-(ranks.get(b.id)??Infinity));
-          engine += ' · AutOS RRF';
+          engine += ' · 灵犀 OS RRF';
         } catch { engine += ' · 本地降级'; }
       }
       signal?.throwIfAborted();
@@ -411,6 +411,12 @@ export class Canvas {
     this.version = hash(JSON.stringify([this.plan,this.day,this.engine,this.changed,this.docs.size,this.clips(),
       this.memory.first,this.web.list(),
       this.folders(),...this.catalog.values()]));
+  }
+
+  // The same local composition as a project overview, without saving a view or calling a provider.
+  peek(project) {
+    const docs=[...this.docs.values()].filter(d=>!d.media && this.catalog.get(d.id)?.allowed);
+    return assemble({...planFor(`分析${project}项目进展`,null),order:['trend','timeline','evidence']},docs,this.clock());
   }
 
   folders() {

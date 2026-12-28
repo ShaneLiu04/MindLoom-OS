@@ -1,8 +1,8 @@
-# AutOS · 智行 OS — 本地运行时
+# 灵犀 OS · MindLoom — 本地运行时
 
 [English](README.md) · [中文项目主页](../README.zh-CN.md)
 
-AutOS 采用 [Apache-2.0](../LICENSE) 开源许可，署名信息见 [NOTICE](../NOTICE)。外部后端、模型权重与第三方依赖各自遵循其许可。
+灵犀 OS 采用 [Apache-2.0](../LICENSE) 开源许可，署名信息见 [NOTICE](../NOTICE)。外部后端、模型权重与第三方依赖各自遵循其许可。
 
 推荐 `npm ci` 后执行 `npm run system`，打开 [统一工作区](http://127.0.0.1:7667/) 和 [控制中心](http://127.0.0.1:7667/control.html)。再运行 `npm run desktop -- --system` 让原生面板连接同一实例。使用自有目录时执行 `node server/index.js --system`。详见[配置说明](../docs/system.md)。
 

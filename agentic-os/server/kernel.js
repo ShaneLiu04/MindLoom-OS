@@ -10,7 +10,7 @@ import { truncate } from './text-utils.js';
 import { redactPII } from './security.js';
 
 const HELP_TEXT = [
-  'AutOS · 使用方式（优先使用自然语言，无需记忆内部命令）：',
+  '灵犀 OS · 使用方式（优先使用自然语言，无需记忆内部命令）：',
   '• 直接表达任务：如「帮我把这份周报整理成汇报」「分析当前工作区的 CSV 异常」',
   '• 在当前界面上直接修改：点击区块后说「把操作区改成预算」/「把注意事项简化」，系统自动定位并局部更新',
   '• 切换模板：直接说「换一个模板 / 模板 7」',
@@ -63,7 +63,7 @@ export class Kernel {
 
   getState(allowSensitive = false) {
     return {
-      product: 'AutOS · 智行 OS',
+      product: '灵犀 OS · MindLoom',
       subtitle: 'Intent-driven · Content-centric · Generative OS',
       demo: getMeta(this.db, 'demo_mode', '0') === '1',
       model: {

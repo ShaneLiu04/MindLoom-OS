@@ -8,6 +8,7 @@ import {Canvas} from '../server/canvas.js';
 import {WorkBoard} from '../server/board.js';
 import {Compute} from '../server/compute.js';
 import {Activity} from '../server/activity.js';
+import {MediaRuntime} from '../server/media.js';
 
 test('low-memory admission and visual leases do not depend on the host running this test',()=>{
   let free=380;
@@ -210,4 +211,15 @@ test('if the board runs out of space, both reference additions and the citation 
   assert.equal((await board.request()).cards.length,23);
   assert.equal(space.clips().length,0);
   assert.equal((await flow.request()).pending[0].id,item.id);
+});
+
+test('speaking stops the indexer but keeps the encoder that spoken searches use',()=>{
+  const media=new MediaRuntime(),closed=[];
+  for (const lane of ['foreground','background']) {
+    media[lane].child={kill:()=>closed.push(lane)};
+  }
+  media.reclaim('voice');
+  assert.deepEqual(closed,['background']);
+  media.reclaim('writing');
+  assert.deepEqual(closed,['background','foreground']);
 });

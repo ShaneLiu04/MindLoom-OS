@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);
 const kinds={query:'检索',capability:'能力',goal:'持续意图',watch:'主动发现',decision:'决定复核',history:'检查点',document:'文档',media:'媒体',source:'来源'};
 const statuses={active:'进行中',completed:'已完成',blocked:'受阻',invalidated:'已失效',cancelled:'已取消'};
 const relations={evidence:'证据',target:'对象'};
-const origins={canvas:'检索资料',extensions:'能力中心',goals:'持续意图',activity:'主动发现',history:'证据与时间',board:'工作画布'};
+const origins={talk:'对话',canvas:'检索资料',extensions:'能力中心',goals:'持续意图',activity:'主动发现',history:'证据与时间',board:'工作画布'};
 let state=null,selected=null,loading=false,busy=false;
 const stamp=ms=>new Date(ms).toLocaleTimeString('sv-SE');
 const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};

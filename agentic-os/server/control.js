@@ -52,7 +52,7 @@ export class ControlCenter {
       return c.serial(async()=>{
         this.exports.pending.clear();
         tx(c.db,()=>{
-          for (const table of ['canvas_views','canvas_folders','canvas_clips','studio_current','view_preferences','autos_preferences'])
+          for (const table of ['canvas_views','canvas_folders','canvas_clips','studio_current','view_preferences','autos_preferences',...c.db.prepare("SELECT name FROM sqlite_master WHERE name='autos_talks'").all().map(t=>t.name)])
             c.db.prepare(`DELETE FROM ${table} WHERE root=?`).run(c.root);
           c.goals?.tick();
           for (const table of ['studio_style','studio_focus'])

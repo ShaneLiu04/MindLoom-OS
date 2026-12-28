@@ -15,7 +15,7 @@ function budget(card) {
   const bar = element('div');
   bar.className = 'bar';
   card.append(total, bar);
-  const colors = ['#3466df','#17a392','#ed9655','#9675d9'];
+  const colors = ['var(--c1)','var(--c2)','var(--c3)','var(--c4)'];
   view.items.forEach(({name,amount}, i) => {
     const slice = element('span');
     const dot = element('i');
@@ -68,7 +68,6 @@ function render(next) {
   $('#undo').disabled = !view.canUndo;
   $('#version').textContent = `V${view.version}`;
   $('h1').textContent = view.title;
-  $('#label').textContent = 'AUTOS   /   DYNAMIC SURFACE';
   $('#subtitle').textContent = `${view.file}  ·  ${view.order.length} 个区块  ·  原文件只读`;
   for (const button of $('#files').children)
     button.setAttribute('aria-pressed', String(button.textContent === view.file));
@@ -119,10 +118,6 @@ async function request(command) {
       body:JSON.stringify({file:view?.file,version:view?.version,...command})
     } : {});
     profile=response.headers.get('x-autos-profile') || profile;
-    if (profile==='autos_system') {
-      document.querySelector('#home-link').hidden=false;
-      document.querySelector('header .brand').title='首页';
-    }
     const result = await response.json();
     if (!response.ok) {
       if (result.code === 'SOURCE' && command?.action === 'open' && confirm(result.error)) {

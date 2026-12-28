@@ -20,8 +20,12 @@
 
 ## 来源、权利与复现
 
-六幅画面均为 AutOS A05 样本脚本原创，以几何图形、渐变和固定种子的噪声绘制，无外部图片、生成式图像服务、人物、音乐或字体素材。三句中文为本样本原创，语音由 Windows System.Speech 调用 Microsoft Huihui Desktop 本地合成。未包含微软语音引擎或语音库，不对其授予再分发权；复现需使用获许可的 Windows 和已安装的该语音。样本用于项目检索演示与测试，不声明第三方组件或合成音频属于公有领域。
+六幅画面均为灵犀 OS A05 样本脚本原创，以几何图形、渐变和固定种子的噪声绘制，无外部图片、生成式图像服务、人物、音乐或字体素材。三句中文为本样本原创，语音由 Windows System.Speech 调用 Microsoft Huihui Desktop 本地合成。未包含微软语音引擎或语音库，不对其授予再分发权；复现需使用获许可的 Windows 和已安装的该语音。样本用于项目检索演示与测试，不声明第三方组件或合成音频属于公有领域。
 
 在仓库根目录使用 Windows PowerShell 运行 `.\.venv\Scripts\python.exe scripts\demos\make-media.py`。本次环境：Pillow 12.3.0、NumPy 2.5.3、imageio-ffmpeg 自带的 FFmpeg 9.0.2；无需联网。临时 PNG 和 WAV 仅在 `build/` 下生成并自动清理。脚本会覆盖上述四个文件。
 
 静态图为 1600×900 JPEG；视频为 1280×720、24 fps、H.264 yuv420p、AAC 单声道，MP4 使用 faststart。每场 168 帧，缓慢推近或拉远，每段从第 1 秒开始放入独立语音。不同 Windows 语音及编码器版本可能导致语音边界和二进制内容略有不同。
+
+## 第二段影片
+
+`agentic-os/media-library/C002.mp4` 只用于 `29-media` 演示，21 秒，三个镜头依次复用 `P001`、`P003`、`P002` 的插画（灯塔、热气球、雪山湖泊），旁白分别为“灯塔每天晚上七点亮灯。”“热气球的门票已经买好了。”“湖边的风很大，记得带外套。”。因为与照片同源，用 `P001.jpg` 反查视频的相似度会很高，这不代表实拍素材上的表现。权利与复现条件同上，生成命令：`.\.venv\Scripts\python.exe scripts\demos\make-media.py --library`。

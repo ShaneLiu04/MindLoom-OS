@@ -2,35 +2,36 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>工作画布 · AutOS</title>
-<link rel="stylesheet" href="/home.css">
+<title>工作画布 · 灵犀 OS</title>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/theme.css">
 <link rel="stylesheet" href="/board.css">
 <script type="module" src="/board.js"></script>
 <header>
-  <a class="brand" href="/">AutOS</a>
+  <a class="brand" href="/">灵犀 OS</a>
   <a href="/canvas.html">检索资料</a>
   <a href="/history.html">证据与时间</a>
   <a href="/studio.html">创作室</a>
   <a href="/control.html">控制中心</a>
 </header>
 <main>
-  <div class="toolbar autos-page-head">
-    <div><small>LIVE WORKSPACE</small><h1>工作画布</h1></div>
+  <div class="page-head toolbar">
+    <h1>工作画布</h1>
     <button id="undo" disabled>撤销布局</button>
     <button id="reload">刷新</button>
     <button id="new" disabled>＋ 选区或笔记</button>
     <button id="present" class="primary" disabled>演示画布</button>
   </div>
   <div id="status" role="status">正在读取当前工作区…</div>
-  <form id="compose">
+  <form id="compose" class="composer">
     <input id="intent" aria-label="画布意图" placeholder="输入「分析星舟项目进展」或「切换到汇报」" maxlength="240" required autocomplete="off">
     <button class="primary" id="generate">生成布局</button>
   </form>
   <div id="modes" aria-label="布局策略">
-    <button data-mode="review">项目复盘</button>
+    <div class="segmented"><button data-mode="review">项目复盘</button>
     <button data-mode="brief">汇报提纲</button>
     <button data-mode="evidence">证据优先</button>
-    <button data-mode="follow">任务跟进</button>
+    <button data-mode="follow">任务跟进</button></div>
     <button id="template">记住布局</button>
     <button id="apply" hidden>套用布局</button>
     <button id="forget" hidden>忘记布局</button>
@@ -41,7 +42,7 @@
     <button id="exit">返回编辑 · Esc</button>
   </div>
   <div class="layout">
-    <aside>
+    <aside class="panel">
       <h2>添加到画布</h2>
       <button id="collect" hidden></button>
       <input id="search" type="search" placeholder="筛选可用资料" aria-label="筛选可用资料">
@@ -60,7 +61,6 @@
   </div>
 </main>
 <dialog id="proposal" aria-labelledby="proposal-title">
-  <small>COMPOSITION / 预览</small>
   <h2 id="proposal-title"></h2>
   <p id="explain"></p>
   <div id="proposed"></div>

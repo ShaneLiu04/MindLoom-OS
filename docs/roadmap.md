@@ -1,6 +1,6 @@
-# AutOS development roadmap · 发展大纲
+# 灵犀 OS development roadmap · 发展大纲
 
-AutOS is a local-first Agentic OS. The unit of work is a goal with scoped access, verifiable evidence and a recoverable state. A11–A22 are milestones, not a list of shipped features.
+灵犀 OS is a local-first Agentic OS. The unit of work is a goal with scoped access, verifiable evidence and a recoverable state. A11–A22 are milestones, not a list of shipped features.
 
 **目标：用户表达目标，系统组织完成目标所需的内容、能力、界面和计算资源。** 应用仍然提供专业能力，Agent 可以替换，工作不应随窗口或对话消失。
 
@@ -83,7 +83,7 @@ npm.cmd --prefix agentic-os run desktop -- --system
 2. **流式分段与事件**：本地音量阈值 VAD 从持续音轨切出语句，发出说话开始、partial 预览与最终结果（`speech_start / partial / final`）。空闲时预启动 MediaRecorder，避免语句开头被编码器启动截断；每句预览最早 1.1 秒、间隔 0.65 秒，服务端双工会话同一 turn 跨句保持打开，单句超过 15 秒或整体超过 75 秒拒绝。停顿 700 毫秒结束当前句，无需再次按键即可继续下一句。
 3. **边说边做（仅只读预检）**：仅当已授权单文件或选区快照存在且未处于图片模式时，partial 文字可调用 `DesktopContext.preview()` 在已授权快照上执行只读能力（打开/查看、查找、预算、指标或正文对比）。界面明确标注「提前核查 · 仍在倾听」，不修改 `#recent`、不清除授权、不写文件、不订阅、不导出、不导航、不申请新权限。每句和每次预览带序号与 epoch；新语句开始先中止在途只读操作，迟到的旧结果不能覆盖当前视图。
 4. **final 合并与纠正**：一句结束后用最终文字重新执行同一只读操作并更新最近操作窗口。15 秒内可说「改查 运河」「改成三千六百」「Make that 3600」等纠正；支持口语中文数字、千位分隔符与 please/谢谢等礼貌后缀。说「停止/暂停/取消」只中止当前核查并继续倾听；说「撤销授权」清除资料授权。非本地只读指令、无授权文本与图片描述只填入意图栏，并沿用 P0 的已核对文字交接条；写入、订阅、导出和导航始终需要显式回车或确认。
-5. **参考与边界**：借鉴 [MiniSkydive](https://github.com/MiG-NJU/MiniSkydive) 的连续分段 partial、说话中只提前执行安全动作和护栏，[Rikinshah787/open-skydive](https://github.com/Rikinshah787/open-skydive) 的「新指令优先」与高风险动作审批，以及 Pipecat / LiveKit Agents / Moshi 的全双工轮次与打断模型；详见[工程对照](skydive-engineering.md#duplex-voice-references)。AutOS 不复制这些项目代码，也不以屏幕坐标模拟点击；本增量不包含常驻唤醒词、持续录屏、云端实时音频、语音合成回话或任意应用自动操作。
+5. **参考与边界**：借鉴 [MiniSkydive](https://github.com/MiG-NJU/MiniSkydive) 的连续分段 partial、说话中只提前执行安全动作和护栏，[Rikinshah787/open-skydive](https://github.com/Rikinshah787/open-skydive) 的「新指令优先」与高风险动作审批，以及 Pipecat / LiveKit Agents / Moshi 的全双工轮次与打断模型；详见[工程对照](skydive-engineering.md#duplex-voice-references)。灵犀 OS 不复制这些项目代码，也不以屏幕坐标模拟点击；本增量不包含常驻唤醒词、持续录屏、云端实时音频、语音合成回话或任意应用自动操作。
 6. **复验**：`node --test agentic-os/tests/voice.test.js agentic-os/tests/desktop.test.js` 覆盖双工 turn 生命周期、只读预览不污染最近操作、中止在途操作与口语数字；`python scripts/demos/24-duplex.py --check` 用真实 Electron、本机 Whisper 和合成麦克风验证说话中提前核查、final 提交、第二句纠正与失焦停麦。去掉 `--check` 可重新录制；画面使用隔离示例文件，字幕与排版沿用既有演示格式。
 
 ### Streaming voice, region OCR and local speech
@@ -95,6 +95,36 @@ npm.cmd --prefix agentic-os run desktop -- --system
 3. **授权局部画面与 OCR**：面板新增「局部画面」（`Ctrl+Shift+G`）：通过 Electron `desktopCapturer` 截取当前显示器，弹出全屏只读遮罩让用户拖动选择区域，确认后裁剪为一次性 PNG 快照；只保留该次快照，不记录连续屏幕或窗口内容。主进程把 PNG 传入本地 RapidOCR worker，返回最多 80 行文字与置信度，最多展示 8 行；结果标注范围像素、`本地 OCR` 行数，并提供 `查找资料`、`作为画面线索`（单行 ≤80 字）与 `送到工作画布`（系统模式）交接操作。局部画面仍可按住 `F8` 用图文描述核对，`Esc`/撤权清除临时图片与 OCR 预览，不写入索引、不持续录屏。
 4. **边界与降级**：没有 SenseVoice 模型时双工自动回退旧 Whisper stream/WebM 路径；没有 OCR 依赖时局部画面仍可作为图片快照使用但 OCR 行数为空；没有系统语音引擎时隐藏朗读开关。仍不包含常驻唤醒词、连续屏幕历史、云端实时音频、耳机模式语音回听打断或任意第三方代码/模型加载。
 5. **复验**：`node --test agentic-os/tests/voice.test.js agentic-os/tests/stream-asr.test.js agentic-os/tests/visual-turn.test.js` 覆盖 PCM 分块、流式 turn、超时/取消、视觉快照与模型就绪回退；`python scripts/demos/26-perception.py --check` 用真实 Electron、合成麦克风、SenseVoice 流式 worker、本地 TTS 与 RapidOCR 验证说话中提前结果、可选播报、全屏选区和 OCR 交接；去掉 `--check` 可重新录制。
+
+### Full-duplex conversation
+
+**A11 第四增量：双方可以同时说话，界面随话成形，回答绑定证据。** [实录](demos/28-talk.gif) · [有声版](demos/28-talk.mp4) · [轮次判定](../agentic-os/public/duplex.js) · [回答引擎](../agentic-os/server/talk-answer.js) · [会话服务](../agentic-os/server/talk.js) · [复验脚本](../scripts/demos/28-talk.py)
+
+1. **先压低，再判断**：朗读时麦克风保持开启。检测到持续声音，先把朗读音量降到约六分之一，等识别出文字再决定。附和（对、好的）和自身回声恢复音量；停止词立即停；其余至少四个字才视为新指令。咳嗽、碰桌子等没有文字的声音不会结束回答。
+2. **断点续讲**：回答按句合成和播放。被打断时记录句子位置，中途问完别的问题，说「继续」仍回到原来那一句。
+3. **边说边成形**：每句话是对当前界面的一次纯计算变换（[场景引擎](../agentic-os/server/talk-answer.js)），所以半句话也能先排出界面，以半透明草稿显示，并预先合成首句。整句说完后按最终文字重算；说法变了，草稿就收回。此时不保存视图、不写台账。全文检索仍要等整句说完。
+4. **「这个」指的是数据**：没有指向时，「这段」「这张」就是正在显示的镜头。也可以用手指：悬停或点击界面上的点、里程碑、原文行即为指向，九秒后失效，点击则保留。服务端只接受当前界面里存在的行，伪造的指向无效。
+5. **开口重组界面**：放进或去掉一个项目、只看趋势/里程碑/依据、恢复全景、对比两个时间点。界面是结构化描述，由[固定组件](../agentic-os/public/surface.js)绘制，布局变化保持组件身份。
+6. **画面与声音**：视频、照片和语音进入同一个界面，由[媒体场景](../agentic-os/server/talk-media.js)处理。[实录](demos/29-media.gif) · [有声版](demos/29-media.mp4) · [复验脚本](../scripts/demos/29-media.py)。「说了什么」由原片声音回答，影片与朗读共用一个音量通道，因此同样可以压低和打断。支持按画面、按台词、按另一张照片查找，指着镜头追问，以及把数字和影片放在同一个界面。
+7. **证据约束**：回答由已授权的行拼成，不经过语言模型改写。每句事实带文件、行号和内容哈希，朗读时同步高亮。追问原因时，只列出同月记录，并说明资料没有写明因果。来源撤权或变化后，对话立即丢弃这些行。
+8. **写入边界**：一次改动需要两句话。笔记、片段、画面、持续关注、批准复核和收回授权先生成草稿并完整念出，随后单独说「确认」才执行；「取消」放弃，「撤销」退回上一次可逆的改动。半句话、系统自己的回声、超过 60 秒的旧草稿都不能确认。收回授权会清除依赖该来源的持续关注，执行前先说明，且不能口头撤销。放开授权和导出文件必须动手。
+9. **画布与待办进入对话**：「看看画布」「有什么要我看的」在对话界面内显示画布和待复核项，查看它们不会结束对话。[一镜到底](demos/30-voice.zh-CN.gif) · [离开后回来](demos/31-return.zh-CN.gif) · 四段实录共用[纯语音录制框架](../scripts/demos/voice.py)，出现任何鼠标事件即失败。
+10. **本机处理**：SenseVoice 流式识别，Windows 中文语音朗读，专名按工作区项目名做同音纠正。离开、隐藏页面或按 `F9` 关闭麦克风；会话空闲五分钟后释放模型进程。
+11. **尚未覆盖**：真实麦克风、房间回声、多人说话、口音和噪声；macOS 与 Linux 朗读；英文对话。复验脚本使用注入的合成语音，其中回声用例是把朗读内容直接送回麦克风。
+
+### Model-led conversation
+
+**A11 第五增量：由模型理解，由系统把关。** [一句话做成汇报](demos/32-report.zh-CN.gif) · [照平时的说法说](demos/33-own-words.zh-CN.gif) · [第二天接着做](demos/34-next-day.zh-CN.gif) · [在任何软件里](demos/35-anywhere.zh-CN.gif)
+
+1. **路由**：安全口令（停、继续、确认、取消、撤销）始终由固定规则处理；其余每句话交给[理解模型](../agentic-os/server/mind.js)，得到[一行操作](../agentic-os/server/intent-ops.js)。没有模型、模型未就绪或输出不合规时，退回固定句式。说话途中的草稿仍由规则先画，最终结果以模型为准。
+2. **模型看到什么**：项目名、指标名、月份、影片文件名、汇报的页面类型和这句话。没有数值，没有文件内容。操作表里没有「确认」，写入、授权和导出的边界不变。
+3. **为 CPU 做的优化**：用短指令代替 JSON，输出 token 约减半；指令前缀常驻并存盘；用户说话时边听边读；停顿 160 毫秒即开始推理；对话进程的优先级高于普通批处理。选用 Q5_K_M，避免推理库为 Q4 权重复制一份私有内存（实测 2.3 GB 降到 0.6 GB）。内存不足时不载入模型，先保证语音。
+4. **评测**：`node agentic-os/eval/intent.mjs <模型文件>`。53 句调试集对 51 句，30 句未参与调整的句子对 28 句，中位 1.8 秒。Qwen3 1.7B 在早一版指令上分别为 41 和 22 句，因此未采用；MiniCPM5 2B 在更早一版指令上为 17/53。
+5. **汇报**：一页是一段描述，每次由数据行[重新画出](../agentic-os/server/report.js)，因此改一页不影响其他页。改写后的句子与原句绑定，来源变化即作废。导出为原生图表和表格，写文件前重新核对来源哈希，并且必须手动按下。
+6. **隔天继续**：[会话记录](../agentic-os/server/talk-memory.js)保存说过的话、页面结构、未确认的笔记和当时显示的指标数值，最多 40 次。撤销来源会在同一事务内删除用到它的记录；控制中心可以全部清除。
+7. **语音胶囊**：桌面版全局快捷键打开[胶囊](../agentic-os/desktop/capsule.js)，不抢焦点；只有问到选中的文字时，才通过 UI Automation 读取一次。打开软件仅限开始菜单里已有的条目，不接受路径和命令行。
+8. **外部接口**：兼容 Chat Completions；MiniCPM-o 4.5 使用公开的轮次对话协议。两者都只对模拟服务做过自动测试。
+9. **尚未覆盖**：真实人声、英文对话、多轮指代、并发的多个写入请求，以及不公开选区的软件。
 
 ### Temporary selections
 
@@ -109,7 +139,7 @@ npm.cmd --prefix agentic-os run desktop -- --system
 
 ### Windows selection handoff
 
-**第六个增量：按需导入唤起前窗口的选区。** 在 Windows 原生编辑控件中选择一段文字，使用全局快捷键唤起 AutOS，打开「临时选区」，再点击「从上一窗口导入选中文字」。结果只进入第一个空白预览框。用户可以修改、取消、添加另一段或确认；确认之前不会注册为可查询的资料。
+**第六个增量：按需导入唤起前窗口的选区。** 在 Windows 原生编辑控件中选择一段文字，使用全局快捷键唤起灵犀 OS，打开「临时选区」，再点击「从上一窗口导入选中文字」。结果只进入第一个空白预览框。用户可以修改、取消、添加另一段或确认；确认之前不会注册为可查询的资料。
 
 - 唤起时仅在内存记录窗口和焦点控件句柄、进程号及时间。点击后才发起一次 Windows UI Automation `TextPattern.GetSelection()` 请求。读取的是请求时仍存在的选区，不是历史屏幕快照。30 秒内最多尝试一次，超时须回到来源窗口重新选取和唤起。
 - 仅接受原窗口下、同进程且可见可用的编辑或文档控件。密码状态未明确、空选区、多选区、控件变更或内容超限时拒绝。平台工具不可用、浏览器虚拟控件、跨进程渲染及失焦后丢失选区的应用可能需要手动粘贴。不会退回全文读取、截图或模拟复制。
@@ -213,7 +243,7 @@ Windows 复验：`node scripts/check-window-selection.mjs` 创建独立测试窗
 
 ## 第四阶段 · 桌面与生态 / Distribution and SDK
 
-- **A21 原生桌面**：保留现有 OS 上的 AutOS Layer，并将 Linux 图形会话和安装恢复合并到 AutOS Distribution。验收：同一镜像完成安装、登录隔离、全局入口、应用切换、重启恢复、失败升级回滚。
+- **A21 原生桌面**：保留现有 OS 上的灵犀 OS Layer，并将 Linux 图形会话和安装恢复合并到灵犀 OS Distribution。验收：同一镜像完成安装、登录隔离、全局入口、应用切换、重启恢复、失败升级回滚。
 - **A22 开发者 SDK**：开放能力、解析器、组件、模型、触发器和连接器契约。验收：第三方示例不改核心代码即可注册能力并生成界面；不兼容版本拒绝加载，卸载后撤销授权与订阅。
 
 ### Native desktop and capabilities
@@ -241,7 +271,7 @@ Windows 复验：`node scripts/check-window-selection.mjs` 创建独立测试窗
 
 ### Unified command language and handoffs
 
-**P0 阶段验收：一套命令词表、一套系统视觉层级，以及可在工具间交接的已核对文字。** [实录](demos/23-unified.gif) · [共用命令目录](../agentic-os/public/workspace-entry.js) · [文字交接](../agentic-os/public/handoff.js) · [系统视觉层](../agentic-os/public/system.css) · [复验脚本](../scripts/demos/23-unified.py)
+**P0 阶段验收：一套命令词表、一套系统视觉层级，以及可在工具间交接的已核对文字。** [实录](demos/23-unified.gif) · [共用命令目录](../agentic-os/public/workspace-entry.js) · [文字交接](../agentic-os/public/handoff.js) · [设计系统](../agentic-os/public/theme.css) · [复验脚本](../scripts/demos/23-unified.py)
 
 1. **一套命令词表**：`workspace-entry.js` 统一维护规范名称（首页、检索资料、工作画布、证据与时间、持续意图、主动发现、创作室、能力中心、闭环进程、核对预算、后台任务、控制中心）及中英文别名。桌面 dock、`Ctrl+K` 命令面板、各页标题、首页建议、检索/工作画布/持续意图输入框与全局面板都使用同一目录；旧说法（如「查找资料」「授权管理」「统一桌面」「画板」）继续作为别名解析。普通文本只作为查询，不自动变成扩展调用。
 2. **一套视觉层级**：系统页共享深色顶栏、同一条品牌与页面动作高度、统一的重点色、焦点框、主按钮和页面标题区（`kicker + h1 + actions`）。桌面模式下由左侧 dock 承担导航，页内重复的目的地链接隐藏；网页模式仍显示同一组规范名称。浅色工作区（预算、后台任务）和创作室只保留正文区域原有风格，顶栏与页面层级保持一致。
@@ -263,9 +293,9 @@ Windows 复验：`node scripts/check-window-selection.mjs` 创建独立测试窗
 
 ### Comparison and next increments
 
-**对标结论**：AutOS 的差异化是“本地优先 + 证据可追溯 + 权限可撤销 + 写入必确认”的内容工作空间；不照搬像素级 GUI 自动点击。MiG-NJU/MiniSkydive、Valen-Team/open-skydive、Rikinshah787/open-skydive、saadkamal/opensky 及 Pipecat/LiveKit Agents/Moshi 在以下维度值得吸收，但必须按 AutOS 的授权与证据模型落地：
+**对标结论**：灵犀 OS 的差异化是“本地优先 + 证据可追溯 + 权限可撤销 + 写入必确认”的内容工作空间；不照搬像素级 GUI 自动点击。MiG-NJU/MiniSkydive、Valen-Team/open-skydive、Rikinshah787/open-skydive、saadkamal/opensky 及 Pipecat/LiveKit Agents/Moshi 在以下维度值得吸收，但必须按灵犀 OS 的授权与证据模型落地：
 
-| 维度 | 外部参考 | AutOS 当前基础 | 待建设内容 |
+| 维度 | 外部参考 | 灵犀 OS 当前基础 | 待建设内容 |
 | --- | --- | --- | --- |
 | 实时流式 ASR | MiniSkydive 使用 SenseVoice-Small int8 + VAD，partial 约 20ms；open-skydive 支持 Sherpa-ONNX Zipformer、Whisper Base + Silero VAD | 常驻 SenseVoice int8 worker 已实现（Whisper 降级）；PCM 预录 + 约 0.25 秒 partial 节流，短片段推理约 0.08 秒；见 [第 26 号实录](demos/26-perception.gif) | 更多语言/声学包与预热基准、把 partial 延迟压到 <150ms 的进一步优化 |
 | 语音回话 / TTS | open-skydive 离线语音提示、耳机模式打断、播报时暂停麦克风；Pipecat/LiveKit/Moshi 全双工音频/打断 | 可选本地系统 TTS 摘要播报已实现（默认关闭、播报时暂停采集防回声、`Esc`/失焦停止） | 耳机模式语音回听打断与更自然的语音交互回合 |

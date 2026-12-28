@@ -1,4 +1,4 @@
-# AutOS · 功能与复现实验指南
+# 灵犀 OS · 功能与复现实验指南
 
 [English](README.md) · [中文首页](README.zh-CN.md) · [创作室使用说明](docs/studio.md) · [Apache-2.0](LICENSE)
 
@@ -34,11 +34,11 @@ node agentic-os/server/index.js --system
 
 先看[Linux 构建与回滚](docs/linux-image.md)、[X11 会话](docs/linux-session.md)、[虚拟机图形试验](docs/linux-graphics.md)和[Windows/Linux 共享契约](docs/linux-contracts.md)。构建脚本仅针对隔离的 QEMU 虚拟介质，勿将演示命令改成物理磁盘。系统源码使用 Apache-2.0；Linux、BusyBox 等各有许可，镜像未纳入源码包。
 
-**关掉窗口，电脑应该记住什么？** AutOS 是对 Skydive 式桌面 AI 的独立探索，与 OpenAI 无隶属或合作关系。它运行在现有系统之上，让用户从一句意图出发，核对来源、批准修改、找回进度。语义目录跟随新资料，引用锁定原始版本，工作不会随窗口一起消失。
+**关掉窗口，电脑应该记住什么？** 灵犀 OS 是对 Skydive 式桌面 AI 的独立探索，与 OpenAI 无隶属或合作关系。它运行在现有系统之上，让用户从一句意图出发，核对来源、批准修改、找回进度。语义目录跟随新资料，引用锁定原始版本，工作不会随窗口一起消失。
 
 ### 从用户正在做的事开始
 
-![AutOS 实录：从记事本唤起，授权行程文件，只改预算上限，回到原窗口](docs/demos/02-intent.gif)
+![灵犀 OS 实录：从记事本唤起，授权行程文件，只改预算上限，回到原窗口](docs/demos/02-intent.gif)
 
 “这趟旅行超预算了吗？”从记事本按 `Ctrl+Alt+J` 唤起（被占用时自动尝试实录中的 `Ctrl+Alt+K`）。选一份行程文件，核对 3,000 元上限。15 秒内只要补一句“改成 3600”，结果就从超出 400 元变成剩余 200 元。按 Esc 即撤销本次文件授权并返回。
 
@@ -46,18 +46,18 @@ node agentic-os/server/index.js --system
 
 ### A06 · 把未完成的作品接着写下去
 
-![AutOS 创作室实录：找回断点、选择样文、本地续写、审阅、局部改写、放弃和撤销](docs/demos/06-writing.gif)
+![灵犀 OS 创作室实录：找回断点、选择样文、本地续写、审阅、局部改写、放弃和撤销](docs/demos/06-writing.gif)
 
 打开创作室，从带有 `[continue]`、`TODO`、`待续`、缺失正文或悬空结尾的文档开始。选择一组自己的写作样文，查看句长、第一人称、开头习惯。让本地模型续写，也可以选中一句话只改这一句。**模型只能提交提案，是否采用由你决定**。生成时按 Esc 停止，审阅时可以手改或放弃。每次确认追加一个版本，不覆盖原件。
 
-![AutOS 中文实录：凭画面找回视频、核对原声、引用到草稿、亲自补写结尾并导出](docs/demos/06-clip.gif)
+![灵犀 OS 中文实录：凭画面找回视频、核对原声、引用到草稿、亲自补写结尾并导出](docs/demos/06-clip.gif)
 
 在同一服务的画布里输入“树林里的视频说了什么”，核对原声，点「引用到画布」。返回创作室后，把这个片段放进《林间的约定》。[下载中文 Word 示例](docs/demos/06-clip.docx)，检查作者补写的结尾、机器转写、视频帧、时间码和来源指纹。两种文字分开保留，不把机器转写当作人工校订稿。
 
 <details>
 <summary>更多操作：重启恢复、素材排序和双格式导出</summary>
 
-![AutOS 创作室实录：重启后恢复章节、编排插图、导出文档、切换中文](docs/demos/06-sources.gif)
+![灵犀 OS 创作室实录：重启后恢复章节、编排插图、导出文档、切换中文](docs/demos/06-sources.gif)
 
 重开时找回最近编辑的章节和已采纳的样文选择。给章节添加、排序、移除图片，或从同一服务的画布引用视频时间段，再导出 [本次实录生成的 Word 文档](docs/demos/06-field-notes.docx) 和 [Markdown](docs/demos/06-field-notes.md)。图像包含来源与版本摘要，视频导出为关键帧和时间码，不打包完整视频。
 
@@ -88,13 +88,13 @@ npm.cmd --prefix agentic-os run studio
 <details>
 <summary>展开跨模态检索、视频回放、项目成果和模型准备</summary>
 
-![AutOS 实录：凭描述找图、定位林间片段、听原声，再从旁白反查视频](docs/demos/05-media.gif)
+![灵犀 OS 实录：凭描述找图、定位林间片段、听原声，再从旁白反查视频](docs/demos/05-media.gif)
 
-**“树林里的视频说了什么？”** 在没有字幕的 `C001.mp4` 中，AutOS 用像素检索定位到 **00:07–00:14**，再取出时间重叠的人声。反过来输入 **“语音：图书馆”**，也能找到同一段，点转写即可核对原声。视觉匹配不依赖旁白；转写可能有同音字错误。展开时间轴可在原片三个场景之间跳转。
+**“树林里的视频说了什么？”** 在没有字幕的 `C001.mp4` 中，灵犀 OS 用像素检索定位到 **00:07–00:14**，再取出时间重叠的人声。反过来输入 **“语音：图书馆”**，也能找到同一段，点转写即可核对原声。视觉匹配不依赖旁白；转写可能有同音字错误。展开时间轴可在原片三个场景之间跳转。
 
 ### 把片段带进工作成果
 
-![AutOS 实录：素材引用跨重启恢复、与项目指标合并、核验媒体汇报、撤销来源授权](docs/demos/05-evidence.gif)
+![灵犀 OS 实录：素材引用跨重启恢复、与项目指标合并、核验媒体汇报、撤销来源授权](docs/demos/05-evidence.gif)
 
 选择图片或视频片段，点击「引用到画布」，再输入“分析远行项目进展”和“生成汇报稿”。[下载实际生成的 PowerPoint](docs/demos/05-evidence.pptx)：原生可编辑图表与图片、视频关键帧、时间码、机器转写和来源版本同在一份文件中。导出的是静态证据，不嵌入完整视频。
 
@@ -142,7 +142,7 @@ node agentic-os/server/index.js --media
 <details>
 <summary>展开多源资料实录、语义目录、可编辑简报和组件说明</summary>
 
-![AutOS 实录：半年指标、里程碑、同月原始资料、外部变化与授权撤销](docs/demos/04-sources.gif)
+![灵犀 OS 实录：半年指标、里程碑、同月原始资料、外部变化与授权撤销](docs/demos/04-sources.gif)
 
 输入 **“分析星舟项目过去半年的进展”**。画布从测试表、两份会议纪要、知识库导出和网页快照中选择相关资料。点击九月的 **69.8%**，先核对 CSV 原行，再点「关联同月资料」查看同期决策。相关不等于因果，系统保留原文供你判断。
 
@@ -150,9 +150,9 @@ node agentic-os/server/index.js --media
 
 ### 固定目标，交付成果
 
-![AutOS 实录：固定语义目录、切换项目、重启后纳入新数据、导出带原生图表的 PPTX](docs/demos/04-brief.gif)
+![灵犀 OS 实录：固定语义目录、切换项目、重启后纳入新数据、导出带原生图表的 PPTX](docs/demos/04-brief.gif)
 
-**语义目录保存查询，不保存旧答案。** 固定目标，切换到另一个项目，再打开原目录。AutOS 使用当前授权和最新资料重建画布。输入“生成汇报稿”，在同一画布核对图表、时间线、证据，下载带原生图表、可编辑工作簿及逐条引用的 [PowerPoint 示例](docs/demos/04-brief.pptx)。
+**语义目录保存查询，不保存旧答案。** 固定目标，切换到另一个项目，再打开原目录。灵犀 OS 使用当前授权和最新资料重建画布。输入“生成汇报稿”，在同一画布核对图表、时间线、证据，下载带原生图表、可编辑工作簿及逐条引用的 [PowerPoint 示例](docs/demos/04-brief.pptx)。
 
 两段演示均使用隔离的虚构资料。录制脚本先把 12 月指标从 86.4 改成 89.7，再改为 91.2，以验证增量更新和导出版本。示例 PPTX 使用最后一版。数字不是模型实测成绩。
 
@@ -171,12 +171,12 @@ npm.cmd --prefix agentic-os run canvas
 <summary>真实资料、任务引擎增强、复现实录和能力边界</summary>
 
 - **基础模式**：FTS5、字词哈希向量、有限同义词、时间与项目关系、规则布局。支持 UTF-8 Markdown、TXT、CSV、TSV、JSONL、保存的 HTML、SRT/VTT 字幕。每份文本最多 1 MiB，最多提取约 4,000 个事实；不是实时网页、音视频或图像理解。
-- **任务引擎增强**：按 A03 说明准备本地 Java 生产类，再运行 `python scripts/prepare-craft.py D:\AutOS-Runtime`，旧版用户也需重新编译。启用 AutOS RRF、PDF/DOCX 提取、Apache POI 读取 XLSX 缓存值（各 8 MiB 以内）。不做 OCR 和公式重算。数据源面板显示实际路径及解析失败状态。没有 Java 仍能运行基础模式。
+- **任务引擎增强**：按 A03 说明准备本地 Java 生产类，再运行 `python scripts/prepare-craft.py D:\MindLoom-Runtime`，旧版用户也需重新编译。启用灵犀 OS RRF、PDF/DOCX 提取、Apache POI 读取 XLSX 缓存值（各 8 MiB 以内）。不做 OCR 和公式重算。数据源面板显示实际路径及解析失败状态。没有 Java 仍能运行基础模式。
 - **自有工作区**：指定允许索引的专用目录，另设独立的本地数据目录。启动即授权扫描普通文件；排除链接、隐藏项及 `private`、`secrets`、`机密` 等目录。正文和派生数据保存在本地 SQLite，不是加密存储。画布撤权不修改源文件，也不撤回此前导出的文件。
 
 ```powershell
 $env:AGENTICOS_WORKSPACE='D:\MyProject\Sources'
-$env:AGENTICOS_DATA='D:\MyProject\AutOSData'
+$env:AGENTICOS_DATA='D:\MyProject\灵犀 OSData'
 node agentic-os/server/index.js --canvas
 ```
 
@@ -200,7 +200,7 @@ python scripts/demos/04-sources.py
 <details>
 <summary>展开真实 Craft Engine 调度、审批恢复实录与 Java 构建说明</summary>
 
-![AutOS 实录：提交杭州预算核对，关闭窗口、重启服务，批准同一任务，下载并核对报告，再拒绝另一任务](docs/demos/03-tasks.gif)
+![灵犀 OS 实录：提交杭州预算核对，关闭窗口、重启服务，批准同一任务，下载并核对报告，再拒绝另一任务](docs/demos/03-tasks.gif)
 
 在工作空间打开 `杭州.md`，点「后台任务」，把预算上限设为 3,000 元。提交后关闭窗口，任务引擎会在后台完成规划并等待审批。重新打开时可以看到 **同一个 Craft ID** 和 7 个步骤。批准后即使再次关窗，原 Java 进程也会继续核对，交付合计 3,400 元、超出 400 元的报告。点击「事件记录」查看审批和执行轨迹。「拒绝」会结束该任务，不触发重新规划。
 
@@ -211,7 +211,7 @@ python scripts/demos/04-sources.py
 在仓库根目录运行。需要 Node.js 22.13+、Python 3.11+、JDK 17 及本地已构建的兼容 Java 引擎（实测 `9d1c11d`）。仅使用可信的生产类和依赖。若本机已有任务引擎的 `backend/target/classes` 和 Maven `CraftEngineHelpersTest` 测试报告：
 
 ```powershell
-python scripts/prepare-craft.py D:\AutOS-Runtime
+python scripts/prepare-craft.py D:\灵犀 OS-Runtime
 npm.cmd --prefix agentic-os run tasks
 ```
 
@@ -223,7 +223,7 @@ npm.cmd --prefix agentic-os run tasks
 若没有既有构建，可在你有权使用的任务引擎副本中用 Maven 生成运行时依赖清单，再编译本仓库的适配器：
 
 ```powershell
-$runtime = 'D:\AutOS-Runtime'
+$runtime = 'D:\MindLoom-Runtime'
 $cp = Join-Path $env:TEMP 'autos-runtime.txt'
 mvn.cmd -f "$runtime\backend\pom.xml" compile dependency:build-classpath "-Dmdep.outputFile=$cp" "-DincludeScope=runtime"
 python scripts/prepare-craft.py $runtime --classpath $cp
@@ -231,7 +231,7 @@ python scripts/prepare-craft.py $runtime --classpath $cp
 
 编译输出及机器相关的绝对路径位于未提交的 `agentic-os/build/craft/`。移动任务引擎、升级 Java 依赖或更换机器后重新编译。自己的工作区请设置 `AGENTICOS_WORKSPACE`、`AGENTICOS_DATA` 两个独立目录并运行 `node agentic-os/server/index.js --craft`，不要同时为不同工作区复用同一数据目录。
 
-- **复用分工**：A01 提供当前修订、预算解析与 SQLite。任务引擎提供协作模式、异步线程池、`AutoPlanner`、`DagScheduler`、人工暂停与 `LoopEngine`。AutOS 为 `CraftRecorder`、共享记忆和执行器提供单机适配，按依赖顺序完成 6 层 7 步，不执行模型生成的代码或外部工具。
+- **复用分工**：A01 提供当前修订、预算解析与 SQLite。任务引擎提供协作模式、异步线程池、`AutoPlanner`、`DagScheduler`、人工暂停与 `LoopEngine`。灵犀 OS 为 `CraftRecorder`、共享记忆和执行器提供单机适配，按依赖顺序完成 6 层 7 步，不执行模型生成的代码或外部工具。
 - **审批范围**：规划前只给引擎固定的任务类型。批准时和交付给执行器前再次检查源摘要和修订，只发送项目名、金额及上限。文件变化后需拒绝旧计划并重新提交。原文不回写。
 - **调度边界**：最多 12 项未完成任务、2 个并行工作进程，等待审批也占用名额，30 分钟未决定则过期。排队可取消；审批只处理一次。失联、异常编号或缺少交付物标为「待核对」，不会自动重放。先核对台账再决定是否重新提交。
 - **本地数据**：SQLite `autos_jobs` 保存状态与报告，同一数据目录的 `craft-jobs/` 保存进程事件和产物。示例数据位于 `~/.autos/examples/`。仅用于受信任的本机用户环境，不提供多租户隔离或加密存储。
@@ -251,12 +251,12 @@ python scripts/demos/03-tasks.py
 
 </details>
 
-### A02 · 在其他应用中唤起 AutOS
+### A02 · 在其他应用中唤起灵犀 OS
 
 <details>
 <summary>展开 Windows 原生入口实录、快捷键及安装说明</summary>
 
-在记事本里按 **Ctrl + Alt + J**，无需打开浏览器或复制全文。按 **Ctrl + O** 明确选择当前资料，AutOS 只读取这一份文件的快照。按 **Esc** 隐藏面板、清除授权并尝试把焦点还给原窗口；面板仍在后台，点击「退出」才结束进程。
+在记事本里按 **Ctrl + Alt + J**，无需打开浏览器或复制全文。按 **Ctrl + O** 明确选择当前资料，灵犀 OS 只读取这一份文件的快照。按 **Esc** 隐藏面板、清除授权并尝试把焦点还给原窗口；面板仍在后台，点击「退出」才结束进程。
 
 - **L1 · 文件直达**：`打开文件` 查看本次授权的原文。
 - **L2 · 本地检索**：`查找 龙井` 定位到第 5 行，可换成其他关键词。
@@ -296,7 +296,7 @@ python scripts/demos/02-intent.py
 <details>
 <summary>展开工作空间实录：拖动、修改、恢复与撤销</summary>
 
-![AutOS 实录：打开杭州行程，拖动卡片，只改住宿预算，重启服务恢复，再撤销](docs/demos/01-workspace.gif)
+![灵犀 OS 实录：打开杭州行程，拖动卡片，只改住宿预算，重启服务恢复，再撤销](docs/demos/01-workspace.gif)
 
 打开杭州资料 → 把预算拖到第一列 → 输入「只把住宿预算改为 1800 元」→ 核对新旧金额和合计差额 → 确认后合计从 ¥3,400 变为 ¥3,800。按 Esc 放弃预览不会写入修订。实录还验证了重启恢复和撤销后排序不变。原始 Markdown 始终未被改写。
 
@@ -306,7 +306,7 @@ python scripts/demos/02-intent.py
 
 ### 许可与授权范围
 
-AutOS 采用 [Apache License 2.0](LICENSE)，可按许可条款商用、修改和再分发。分发时请附带许可证，保留适用的声明，标明修改过的文件，并按要求提供 [NOTICE](NOTICE) 中的署名信息。可选任务引擎后端、模型权重和其他第三方组件仍按各自许可使用。历史版本以对应版本中的许可证为准。
+灵犀 OS 采用 [Apache License 2.0](LICENSE)，可按许可条款商用、修改和再分发。分发时请附带许可证，保留适用的声明，标明修改过的文件，并按要求提供 [NOTICE](NOTICE) 中的署名信息。可选任务引擎后端、模型权重和其他第三方组件仍按各自许可使用。历史版本以对应版本中的许可证为准。
 
 ### 运行 A01 工作空间
 
@@ -316,7 +316,7 @@ AutOS 采用 [Apache License 2.0](LICENSE)，可按许可条款商用、修改�
 node agentic-os/server/index.js --examples
 ```
 
-打开 [AutOS](http://127.0.0.1:7660/)，选择 `杭州.md` 或 `苏州.md`。拖动标题或聚焦后按左右键排序。示例修订保存在用户目录的 `.autos/examples/cognitive.db`。关闭网页不会终止服务；在终端按 Ctrl+C 停止。旧版工作台保留在 `/index.html`。
+打开 [灵犀 OS](http://127.0.0.1:7660/)，选择 `杭州.md` 或 `苏州.md`。拖动标题或聚焦后按左右键排序。示例修订保存在用户目录的 `.autos/examples/cognitive.db`。关闭网页不会终止服务；在终端按 Ctrl+C 停止。旧版工作台保留在 `/index.html`。
 
 使用自己的文件：把 [示例](agentic-os/examples/) 的副本放入 `agentic-os/workspace/`，去掉 `--examples` 启动。默认数据库在 `agentic-os/data/`。可用 `AGENTICOS_WORKSPACE` 和 `AGENTICOS_DATA` 指定两个独立目录。沿用旧版后台索引，**请只选择允许被本地索引的专用目录**。服务仅绑定本机，默认关闭模型端点；只有显式传入 `--enable-models` 才允许传统工作台及后台索引使用配置的模型，示例模式始终关闭。
 
@@ -334,9 +334,9 @@ npm --prefix agentic-os test
 npm --prefix agentic-os run check
 ```
 
-下方为保留的 AutOS Python 内核与既有行为契约，和当前 Node 工作区分别运行。
+下方为保留的灵犀 OS Python 内核与既有行为契约，和当前 Node 工作区分别运行。
 
-## AutOS Python 内核（兼容保留）
+## 灵犀 OS Python 内核（兼容保留）
 
 纯标准库、无 LLM 依赖的完整确定性栈：Surface 内核 + 安全 Workspace + 多源融合
 + 织者端口 + 三级语义路由 + 双缓存 + 风格画像 + 价值报告。每一次编织都是

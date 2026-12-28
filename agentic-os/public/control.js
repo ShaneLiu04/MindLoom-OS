@@ -1,7 +1,9 @@
 const $ = id => document.getElementById(id);
 const all = selector => [...document.querySelectorAll(selector)];
 const staticLabels = all('[data-zh]').map(node => [node, node.textContent]);
-let zh = false;
+// One language choice across the system shell; standalone pages keep their English default.
+const savedLanguage=sessionStorage.getItem('autos-language');
+let zh = savedLanguage ? savedLanguage!=='en' : !!document.querySelector('script[src="/dock.js"]');
 const t = (en, cn) => zh ? cn : en;
 const localTime = value => new Date(value).toLocaleString(t('en-US', 'zh-CN'));
 const number = value => value == null ? '—' : value.toLocaleString(t('en-US', 'zh-CN'));
@@ -250,12 +252,17 @@ async function run(body) {
   else if (body) notify(t('Status updated.', '状态已更新。'));
 }
 
-$('lang').onclick = () => {
-  zh = !zh;
+function translate() {
   document.documentElement.lang = t('en', 'zh-CN');
   for (const [node, en] of staticLabels) node.textContent = t(en, node.dataset.zh);
+}
+$('lang').onclick = () => {
+  zh = !zh;
+  sessionStorage.setItem('autos-language', zh ? 'zh-CN' : 'en');
+  translate();
   render();
 };
+if (zh) translate();
 $('refresh').onclick = () => run();
 $('drafts').onchange = $('formats').onchange = invalidate;
 $('preview').onclick = () => run({ action: 'preview', ids: selected(), formats: formats() });

@@ -129,7 +129,7 @@ def run(root,driver):
         }""")==7
         hold('The forest scene matches at 00:07–00:14. Check what was actually said.',1950)
         if not CHECK:
-            movie.hold('AutOS found a matching clip for my brief. I decide what to keep.',1350)
+            movie.hold('MindLoom found a matching clip for my brief. I decide what to keep.',1350)
             movie.frames.insert(0,movie.frames.pop())
             movie.times.insert(0,movie.times.pop())
         click(page.get_by_text('回放片段',exact=True),'Replay the original video from the matched timestamp.')

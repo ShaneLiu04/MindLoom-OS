@@ -127,7 +127,7 @@ function word(doc, lang) {
     ] })],
   })] });
   return Packer.toBuffer(new Document({
-    title, creator: 'AutOS',
+    title, creator: '灵犀 OS',
     styles: { default: { document: {
       run: { font, size: 23, color: ink },
       paragraph: { spacing: { line: 340, after: 145 }, widowControl: true },

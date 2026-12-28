@@ -1,4 +1,4 @@
-# AutOS capability SDK · API 1 and 2
+# MindLoom capability SDK · API 1 and 2
 
 A capability is a declarative `.autos.json` file. The runtime owns input selection, parsing, rendering, review and withdrawal. The file cannot supply JavaScript, HTML, shell commands, paths, network endpoints, credentials or a background process. This is a small data transformation API, not a sandbox for arbitrary code. API 1 remains supported; API 2 adds explicit permissions, an explicit no-side-effect boundary, grouped summaries, value ordering and provider metadata.
 

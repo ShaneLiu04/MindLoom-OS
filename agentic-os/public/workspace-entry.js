@@ -3,6 +3,8 @@ import {isGoal} from './goal-intent.js';
 // One catalog for headers, the dock, Ctrl+K and every command input.
 // Titles are the canonical Chinese/English names shown everywhere.
 export const destinations=[
+  ['talk','对话','Talk','/talk.html',
+    ['语音对话','开始对话','全双工对话','语音','talk','voice','start talking']],
   ['board','工作画布','Work board','/board.html',
     ['打开工作画布','画板','work board','open work board','board']],
   ['canvas','检索资料','Search sources','/canvas.html',

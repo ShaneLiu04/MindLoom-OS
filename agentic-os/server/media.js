@@ -12,7 +12,7 @@ const script=path.join(root,'media/worker.py');
 const models=process.env.AUTOS_MEDIA_ROOT||path.join(root,'build/media');
 const weights=['vision/onnx/model_quantized.onnx','vision/onnx/text.onnx','vision/onnx/image.onnx',
   'vision/tokenizer.json','vision/preprocessor_config.json',
-  'asr/model.bin','asr/config.json','asr/tokenizer.json','asr/vocabulary.txt'];
+  'asr/model.bin','asr/config.json','asr/tokenizer.json','asr/vocabulary.txt','sensevoice/model.int8.onnx'];
 export const mime={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',
   mp4:'video/mp4',webm:'video/webm',mp3:'audio/mpeg',wav:'audio/wav',m4a:'audio/mp4',ogg:'audio/ogg',flac:'audio/flac'};
 export const kindOf=ext=>Object.hasOwn(mime,ext)?mime[ext].split('/')[0]:null;
@@ -80,7 +80,7 @@ export class MediaRuntime {
   background=new Process(true);
   foreground=new Process();
   get version() {
-    return ['cnclip-whisper-v1',process.env.AUTOS_ASR_LANGUAGE||'zh',process.env.AUTOS_VISION_DEVICE||'cpu',...weights.map(name=>{
+    return ['cnclip-whisper-v2',process.env.AUTOS_ASR_LANGUAGE||'zh',process.env.AUTOS_VISION_DEVICE||'cpu',...weights.map(name=>{
       const s=fs.statSync(path.join(models,name),{throwIfNoEntry:false});
       return s?`${s.size}-${s.mtimeMs}`:'missing';
     })].join(':');
@@ -107,9 +107,11 @@ export class MediaRuntime {
   }
   subtitles(text) { return this.background.run({op:'subtitles',text}); }
   endBatch() { if (!this.compute && !this.background.pending) this.background.close(); }
-  reclaim() {
+  // Speech makes room by stopping the indexer, never the encoder its own questions are about to use.
+  reclaim(task) {
     const busy=!!this.background.child;
-    this.releaseIdle();
+    if (task==='writing') this.releaseIdle();
+    else if (!this.background.pending) this.background.close();
     if (this.background.pending?.checkpoint)
       this.background.close(Object.assign(new Error('后台模型为前台释放资源'),{code:'MEDIA_YIELD'}));
     return busy&&!this.background.child;

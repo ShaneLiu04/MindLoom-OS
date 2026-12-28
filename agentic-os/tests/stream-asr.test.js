@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {streamReady,StreamAsr} from '../desktop/stream-asr.js';
+import {streamReady,StreamAsr} from '../server/stream-asr.js';
 
 test('streamReady checks explicit local model files and falls back to whisper',t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'autos-stream-'));

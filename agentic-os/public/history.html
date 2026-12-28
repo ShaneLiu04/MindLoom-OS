@@ -2,20 +2,21 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>证据与时间 · AutOS</title>
-<link rel="stylesheet" href="/home.css">
+<title>证据与时间 · 灵犀 OS</title>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/theme.css">
 <link rel="stylesheet" href="/history.css">
 <script type="module" src="/history.js"></script>
 <header>
-  <a class="brand" href="/">AutOS</a>
+  <a class="brand" href="/">灵犀 OS</a>
   <a href="/board.html">工作画布</a>
   <a href="/canvas.html">检索资料</a>
   <a href="/control.html">控制中心</a>
 </header>
 <main>
-  <div class="top autos-page-head">
-    <div><small>EVIDENCE  /  TIME</small><h1>证据与时间</h1></div>
-    <div class="tabs">
+  <div class="page-head">
+    <h1>证据与时间</h1>
+    <div class="segmented">
       <button id="explore">关联资料</button>
       <button id="timeline">决策时间线 <b id="count">0</b></button>
     </div>
@@ -59,7 +60,7 @@
   </section>
 </main>
 <dialog id="snapshot">
-  <div class="row"><small>READ ONLY  /  历史快照</small><button id="close">返回对照</button></div>
+  <div class="row"><h2>历史快照 · 只读</h2><button id="close">返回对照</button></div>
   <div id="archive"></div>
 </dialog>
 </html>

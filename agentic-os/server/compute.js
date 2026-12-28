@@ -28,8 +28,8 @@ export class Compute {
   #events=[];
   #background=null;
   constructor(free=availableBytes()) {this.free=free;}
-  #reserve() {
-    if (this.free()<3072*1048576 && this.reclaim?.()) {
+  #reserve(task) {
+    if (this.free()<3072*1048576 && this.reclaim?.(task)) {
       this.#reclaims++;
       this.event('index','reclaim');
     }
@@ -48,7 +48,7 @@ export class Compute {
     const ticket=Symbol();
     this.#front.set(ticket,task);
     this.event(task,'start');
-    if (task==='writing') this.#reserve();
+    if (task==='writing') this.#reserve(task);
     try {return await run();}
     finally {
       this.#front.delete(ticket);
@@ -63,7 +63,7 @@ export class Compute {
       if (this.#leases.size>=4 || this.#leases.has(id)) return;
       this.#leases.set(id,{task,timer:setTimeout(()=>this.voice(id,false),55000).unref()});
       this.event(task,'start');
-      this.#reserve();
+      this.#reserve(task);
     } else if (this.#leases.has(id)) {
       const lease=this.#leases.get(id);
       clearTimeout(lease.timer);

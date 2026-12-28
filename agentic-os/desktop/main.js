@@ -1,6 +1,6 @@
 // Window lifecycle adapted from desktop/src/main/index.ts (9d1c11d).
 // Copyright (c) 2025-2026 ShaneLiu04 and the original desktop contributors. See ../../NOTICE.
-import {app, BrowserWindow, dialog, globalShortcut, ipcMain, screen,session,Notification,desktopCapturer,nativeImage} from 'electron';
+import {app, BrowserWindow, dialog, globalShortcut, ipcMain, screen,session,Notification,desktopCapturer,nativeImage,nativeTheme} from 'electron';
 import path from 'node:path';
 import {execFile} from 'node:child_process';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -8,9 +8,10 @@ import {DesktopContext, bindShortcut} from './context.js';
 import {focusTracker} from './focus.js';
 import {mediaIntent} from '../server/media.js';
 import {VoiceSession,voiceReady} from './voice.js';
-import {StreamAsr,streamReady} from './stream-asr.js';
+import {StreamAsr,streamReady} from '../server/stream-asr.js';
 import {resolve,label} from '../public/workspace-entry.js';
 import {nativeWindow,startNative} from './native.js';
+import {capsule} from './capsule.js';
 import {VisualTurn} from './visual-turn.js';
 import {randomUUID} from 'node:crypto';
 
@@ -34,6 +35,8 @@ function cancelVoice() {
   if (lease) void lease.ready.then(()=>voicePriority(lease.id,false));
 }
 const focus = focusTracker();
+let pill;
+const talkAnywhere=()=>{ if (connected&&pill) void pill.toggle().catch(()=>{}); else showPanel(); };
 let mainWindow;
 let regionWindow=null;
 const serviceWindows = new Map();
@@ -107,7 +110,7 @@ async function choose(pair=false,image=false) {
     const steps=image?['选择本次只读图片']:pair?['1/2 · 选择基线报告（旧版）','2/2 · 选择当前报告（新版）']:['选择本次只读文件'];
     for (const step of steps) {
       const selection = await dialog.showOpenDialog(mainWindow, {
-        title:`AutOS · ${step}`,
+        title:`灵犀 OS · ${step}`,
         properties:['openFile','dontAddToRecent'],
         filters:image?[{name:'JPEG / PNG',extensions:['jpg','jpeg','png']}]:[{name:'Markdown / UTF-8 文本',extensions:['md','txt']}],
       });
@@ -149,7 +152,7 @@ function pickRegion(image,display) {
     const win=regionWindow=new BrowserWindow({
       x:bounds.x,y:bounds.y,width:bounds.width,height:bounds.height,
       frame:false,transparent:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,movable:false,
-      fullscreenable:false,show:false,backgroundColor:'#081829',
+      fullscreenable:false,show:false,backgroundColor:'#0e0e10',
       webPreferences:{preload:path.join(directory,'region-preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}
     });
     win.setAlwaysOnTop(true,'screen-saver');
@@ -243,7 +246,7 @@ function observeInbox(contents) {
         discovery=discoverySignal;
         discoveryNotice?.close();
         if (discoverySignal && Notification.isSupported()) {
-          discoveryNotice=new Notification({title:'AutOS · 主动发现',body:'授权资料中出现新片段，点击核对。',silent:true});
+          discoveryNotice=new Notification({title:'灵犀 OS · 主动发现',body:'授权资料中出现新片段，点击核对。',silent:true});
           discoveryNotice.on('click',()=>openService('activity').catch(showPanel));
           discoveryNotice.show();
         }
@@ -252,7 +255,7 @@ function observeInbox(contents) {
         last=signal;
         notice?.close();
         if (signal && Notification.isSupported()) {
-          notice=new Notification({title:'AutOS · 持续意图',body:'新的复核草稿已准备好，点击查看。',silent:true});
+          notice=new Notification({title:'灵犀 OS · 持续意图',body:'新的复核草稿已准备好，点击查看。',silent:true});
           notice.on('click',()=>openService('goals').catch(showPanel));
           notice.show();
         }
@@ -305,8 +308,8 @@ async function openService(kind, intent='',restorePath) {
   let window = serviceWindows.get(key);
   const fresh = !window;
   if (fresh) {
-    window = native?nativeWindow(origin):new BrowserWindow({
-      width:1220,height:810,show:false,title:canvas?'AutOS · 意图画布':'AutOS · 后台任务',
+    window = native?nativeWindow(origin,(wc,details)=>!!pill?.permits(wc,details)):new BrowserWindow({
+      width:1220,height:810,show:false,title:canvas?'灵犀 OS · 意图画布':'灵犀 OS · 后台任务',
       webPreferences:{partition:`autos-${port}`,sandbox:true,contextIsolation:true,nodeIntegration:false}
     });
     serviceWindows.set(key,window);
@@ -372,14 +375,14 @@ async function sendDraft(text) {
 function createWindow() {
   mainWindow = new BrowserWindow({
     width:850, height:518, show:false, frame:false, resizable:false,
-    title:'AutOS · 智行 OS', alwaysOnTop:true, backgroundColor:'#f5f8fc',
+    title:'灵犀 OS · MindLoom', alwaysOnTop:true, backgroundColor:nativeTheme.shouldUseDarkColors?'#0e0e10':'#f5f5f7',
     webPreferences:{
       preload:path.join(directory,'preload.cjs'),
       contextIsolation:true, nodeIntegration:false, sandbox:true,
       partition:'autos-intent', devTools:false,
       additionalArguments:[...(process.argv.includes('--system')?['--autos-board']:[]),
         ...(native||process.argv.includes('--interim')?['--autos-preview']:[]),
-        ...(streamReady()?['--autos-stream']:[])]
+        ...(streamReady()?['--autos-stream']:[]),...(native?['--autos-capsule']:[])]
     }
   });
   const contents = mainWindow.webContents;
@@ -501,6 +504,7 @@ function createWindow() {
   handle('abort-intent',()=>context.abort('已停止当前核查'));
   handle('forget-file', () => { clear(); diagnostic('revoked'); });
   handle('hide-panel', hidePanel);
+  handle('open-capsule',()=>{hidePanel();talkAnywhere();});
   handle('open-tasks',()=>openService('tasks'));
   handle('open-canvas',intent=>{
     const target=systemTarget(intent);
@@ -529,7 +533,7 @@ function createWindow() {
     diagnostic(result.level);
     return result;
   });
-  shortcut = bindShortcut(globalShortcut,process.env.AUTOS_HOTKEY,showPanel);
+  shortcut = bindShortcut(globalShortcut,process.env.AUTOS_HOTKEY,native?talkAnywhere:showPanel);
   contents.on('did-finish-load', () => {
     if (!native && (!shortcut || !process.argv.includes('--background') || mainWindow.isVisible())) showPanel();
     diagnostic(`ready:${shortcut}`);
@@ -537,6 +541,7 @@ function createWindow() {
   mainWindow.loadFile(page);
 }
 
+// Internal name only: Electron derives the existing local data folder from it.
 app.setName('AutOS');
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -549,7 +554,11 @@ if (!app.requestSingleInstanceLock()) {
       connected=true;
       if (!mainWindow) createWindow();
       await openService('home','',route);
+      pill?.close();
+      pill=capsule({origin:`http://127.0.0.1:${port}`,focus});
     },showPanel,()=>{
+      pill?.close();
+      pill=null;
       connected=false;
       clear();
       mainWindow?.hide();

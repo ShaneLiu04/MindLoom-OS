@@ -1,4 +1,4 @@
-# AutOS System · One workspace, one set of grants
+# MindLoom System · One workspace, one set of grants
 
 Run from the repository root with Node 22.13+ and installed npm dependencies. `system` is a single-origin alternative to `tour`: one SQLite database, one content index, one source policy, and a single active workspace. It is not a migration of the old example stores. Old standalone profiles remain available.
 
@@ -36,7 +36,7 @@ The last three settings are optional. Web access and background writes require a
 
 ## Implementation choices
 
-- AutOS's `src/autos/cache/viewer.py` separates a view's shape from its data. AutOS extends that boundary to a per-root SQLite layout cache of 64 entries, keyed by renderer version, mode, route and compatible model context. Only validated component permutations are saved. Content hashes and grants are checked independently; clearing a layout does not remove evidence.
+- MindLoom's `src/autos/cache/viewer.py` separates a view's shape from its data. MindLoom extends that boundary to a per-root SQLite layout cache of 64 entries, keyed by renderer version, mode, route and compatible model context. Only validated component permutations are saved. Content hashes and grants are checked independently; clearing a layout does not remove evidence.
 - Java runtime's `MultiLevelCacheService` and `QueryIntentCacheService` informed the memory/SQLite cache-aside split. No Redis server is required. The Java planner and rank fusion are still separate optional integrations, not substitutes for a measured model cache.
 - Open Skydive's specific review identity and Opensky's interruptible turns informed the expiring export manifest and rejection of late results. See [source comparison](skydive-engineering.md).
 - `canvas_identity` follows a file across a rename within the same workspace when the filesystem exposes a stable device, inode and creation time. Where unavailable, it falls back to path identity. A move to another volume is not a guaranteed rename. A withdrawn source stays excluded at its prior path and by known identity. The original A01 ledger remains path-scoped.

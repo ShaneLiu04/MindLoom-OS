@@ -325,5 +325,36 @@ def main():
             path.replace(OUT / path.name)
 
 
+def library():
+    """A second film for the spoken search demo. Three voices, three places, no captions."""
+    target = ROOT / "agentic-os/media-library"
+    target.mkdir(exist_ok=True)
+    lines = ("灯塔每天晚上七点亮灯。", "热气球的门票已经买好了。", "湖边的风很大，记得带外套。")
+    global VOICE
+    VOICE = lines
+    with tempfile.TemporaryDirectory(dir=ROOT / "build") as folder:
+        tmp = Path(folder)
+        narrate(tmp)
+        frames, inputs, filters = FPS*SECONDS, [], []
+        for i, draw in enumerate((lighthouse, desert, alpine)):
+            draw().save(tmp / f"{i}.png")
+            inputs.extend(["-i", str(tmp / f"{i}.png")])
+            filters.append(f"[{i}:v]scale=4800:-1,zoompan=z='1.02+0.10*on/{frames}':"
+                           f"x='(iw-iw/zoom)*{(.6, .3, .5)[i]}':y='(ih-ih/zoom)/2':"
+                           f"d={frames}:s=1280x720:fps={FPS},setsar=1[v{i}]")
+        filters.append("[v0][v1][v2]concat=n=3:v=1:a=0[v]")
+        subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-loglevel", "error", "-y", *inputs,
+                        "-i", str(tmp / "voice.wav"), "-filter_complex", ";".join(filters),
+                        "-map", "[v]", "-map", "3:a", "-c:v", "libx264", "-crf", "22", "-maxrate", "1100k",
+                        "-bufsize", "1500k", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", "aac", "-b:a", "80k",
+                        "-movflags", "+faststart", str(tmp / "C002.mp4")], check=True)
+        (tmp / "C002.mp4").replace(target / "C002.mp4")
+        print("C002.mp4", (target / "C002.mp4").stat().st_size)
+
+
 if __name__ == "__main__":
+    import sys
+    if "--library" in sys.argv:
+        library()
+        raise SystemExit
     main()

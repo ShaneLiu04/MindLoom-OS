@@ -46,7 +46,9 @@ const translations = [
   ['No change proposed. Try a more specific instruction.','提案没有变化，请尝试更明确的要求。'],
   ['Keep the outline intact. Edit section content only.','请保持大纲不变，只改写章节正文。'],
 ];
-let zh = false;
+// One language choice across the system shell; standalone pages keep their English default.
+const savedLanguage=sessionStorage.getItem('autos-language');
+let zh = savedLanguage ? savedLanguage!=='en' : !!document.querySelector('script[src="/dock.js"]');
 const t = name => labels[name][Number(zh)];
 const translate = value => translations.find(pair => pair.includes(value))?.[Number(zh)] ?? value;
 const pad = n => String(n).padStart(2, '0');
@@ -181,7 +183,7 @@ function mediaRow(asset, index) {
 
 function render() {
   document.documentElement.lang = zh ? 'zh-CN' : 'en';
-  document.title = `${t('studio')} · AutOS`;
+  document.title = `${t('studio')} · 灵犀 OS`;
   $('lang').textContent = zh ? 'EN' : '中文';
   $('editLabel').dataset.t = proposal ? 'proposal' : 'body';
   document.querySelectorAll('[data-t]').forEach(node => node.textContent = t(node.dataset.t));
@@ -424,7 +426,11 @@ for (const value of ['continue', 'rewrite']) {
   };
 }
 $('style').onchange = drawProfile;
-$('lang').onclick = () => { zh = !zh; render(); };
+$('lang').onclick = () => {
+  zh = !zh;
+  sessionStorage.setItem('autos-language', zh ? 'zh-CN' : 'en');
+  render();
+};
 $('close').onclick = () => $('notice').hidden = true;
 $('undo').onclick = () => change('undo');
 $('save').onclick = () => change('edit', { text: reviewedText(section.text) });

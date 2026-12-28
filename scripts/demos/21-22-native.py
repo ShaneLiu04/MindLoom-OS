@@ -63,8 +63,8 @@ with TemporaryDirectory(prefix='autos-native-') as tmp:
                 draw.polygon([(x+dx,y+dy) for dx,dy in [(0,0),(1,23),(7,17),(12,27),(17,24),(12,15),(21,15)]],
                              fill='white',outline='#0a1930',width=2)
             draw.rectangle((0,666,1280,720),fill='#10283d')
-            draw.text((24,692),'AutOS   /   21–22',anchor='lm',font=movie.label,fill='#78efdb')
-            draw.text((199,692),shot['caption'],anchor='lm',font=movie.font,fill='white')
+            draw.text((24,692),'MindLoom OS   /   21–22',anchor='lm',font=movie.label,fill='#62b0ff')
+            draw.text((258,692),shot['caption'],anchor='lm',font=movie.font,fill='white')
             assert draw.textlength(shot['caption'],font=movie.font)<1060
             path=root/f'{len(movie.frames)}.png'
             frame.save(path)

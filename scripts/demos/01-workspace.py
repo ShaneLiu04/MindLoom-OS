@@ -1,4 +1,4 @@
-"""Record the local AutOS shell with Playwright and verify on-disk recovery."""
+"""Record the local MindLoom shell with Playwright and verify on-disk recovery."""
 import hashlib
 import io
 import os

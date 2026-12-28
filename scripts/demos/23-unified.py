@@ -69,9 +69,9 @@ def run(root,driver):
         if not CHECK: movie.hold(caption,ms)
     with service(root) as url:
         page.goto(url)
-        expect(page.locator('#autos-dock a')).to_have_count(10)
+        expect(page.locator('#autos-dock a')).to_have_count(11)
         labels=page.locator('#autos-dock a').all_inner_texts()
-        for name in ['首页','检索资料','工作画布','证据与时间','持续意图','主动发现','创作室','能力中心','闭环进程','控制中心']:
+        for name in ['首页','对话','检索资料','工作画布','证据与时间','持续意图','主动发现','创作室','能力中心','闭环进程','控制中心']:
             assert name in labels,(name,labels)
         assert page.evaluate("Array.from(document.querySelectorAll('header a[data-autos-route]:not(.brand)')).every(a=>a.offsetParent===null)")
         hold('One desktop shell: the dock, headers and Ctrl+K share one command language.',1500)

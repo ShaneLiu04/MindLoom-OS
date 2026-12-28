@@ -1,4 +1,4 @@
-"""End-to-end demo: one AutOS session through the full M1-M5 stack.
+"""End-to-end demo: one MindLoom session through the full M1-M5 stack.
 
 Run:  python scripts/demo_session.py
 

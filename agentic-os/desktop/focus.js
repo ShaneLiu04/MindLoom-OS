@@ -33,7 +33,7 @@ function selectedText({child,pid},signal) {
   const script=fileURLToPath(new URL('./selection.ps1',import.meta.url));
   return new Promise((resolve,reject)=>{
     execFile(shell,['-NoProfile','-NonInteractive','-File',script,String(child),String(pid)],
-      {signal,windowsHide:true,timeout:4500,maxBuffer:192*1024},(error,stdout)=>{
+      {signal,windowsHide:true,timeout:9000,maxBuffer:192*1024},(error,stdout)=>{
         if (error) return reject(Object.assign(new Error('未能读取选区，请手动粘贴'),{code:error.code}));
         resolve(Buffer.from(stdout.trim(),'base64').toString('utf8'));
       });

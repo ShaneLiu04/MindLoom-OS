@@ -1,4 +1,4 @@
-import {app,Menu,Tray,nativeImage,dialog,BrowserWindow} from 'electron';
+import {app,Menu,Tray,nativeImage,nativeTheme,dialog,BrowserWindow} from 'electron';
 import {spawn} from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -7,29 +7,29 @@ import {createHash} from 'node:crypto';
 
 const service=fileURLToPath(new URL('./service.js',import.meta.url));
 const pages=new Set(['/','/home.html','/board.html','/activity.html','/history.html','/control.html',
-  '/goals.html','/studio.html','/tasks.html','/autos.html','/canvas.html','/extensions.html']);
+  '/goals.html','/studio.html','/tasks.html','/autos.html','/canvas.html','/extensions.html','/loop.html','/talk.html']);
 let tray,child,quitting=false,active,restore,ready=false;
 let failures=[];
 
 // Main-process diagnostics only. This is not exposed by either renderer bridge.
 export function servicePid() {return child?.pid;}
 
-function icon() {
-  const pixels=Buffer.alloc(32*32*4);
-  for (let y=0;y<32;y++) for (let x=0;x<32;x++) {
-    const stroke=y>=5 && y<27 && (Math.abs(x-16+(y-5)*.54)<2.6 ||
-      (y>=14 && Math.abs(x-19-(y-14)*.6)<2.6));
-    pixels.set(stroke?[210,244,113,255]:[48,30,8,255],(y*32+x)*4);
-  }
-  return nativeImage.createFromBitmap(pixels,{width:32,height:32});
+// Rendered from the same source as docs/assets/logo.svg by scripts/readme-art.py.
+function icon(size) {
+  const image=nativeImage.createFromPath(fileURLToPath(new URL('./icon.png',import.meta.url)));
+  return size?image.resize({width:size,height:size,quality:'best'}):image;
 }
 
-export function nativeWindow(origin) {
+export function nativeWindow(origin,alsoPermits=()=>false) {
   const win=active=new BrowserWindow({width:1320,height:860,minWidth:880,minHeight:620,
-    title:'AutOS · 智行 OS',backgroundColor:'#071120',show:false,icon:icon(),
+    title:'灵犀 OS · MindLoom',backgroundColor:nativeTheme.shouldUseDarkColors?'#0e0e10':'#f5f5f7',show:false,icon:icon(),
     webPreferences:{partition:`autos-${new URL(origin).port}`,sandbox:true,contextIsolation:true,nodeIntegration:false}});
   win.removeMenu();
   const contents=win.webContents;
+  // Only a focused conversation or dictation page may open the microphone. Never the camera.
+  contents.session.setPermissionRequestHandler((wc,permission,reply,details)=>reply(permission==='media' && alsoPermits(wc,details) || permission==='media' &&
+    wc===contents && win.isFocused() && details.isMainFrame && details.mediaTypes?.every(type=>type==='audio') &&
+    ['/talk.html','/canvas.html'].includes(new URL(contents.getURL()).pathname)));
   contents.setWindowOpenHandler(()=>({action:'deny'}));
   const allowed=url=>{
     const next=new URL(url);
@@ -70,16 +70,16 @@ export function startNative(onReady,showPanel,onLost) {
   restore=path.join(home,`last-${profile}.txt`);
   const show=()=>{if(ready&&active&&!active.isDestroyed()){active.show();active.focus();}};
   try {
-    tray=new Tray(icon());
-    tray.setToolTip('AutOS · 智行 OS');
+    tray=new Tray(icon(32));
+    tray.setToolTip('灵犀 OS · MindLoom');
     tray.setContextMenu(Menu.buildFromTemplate([
-      {label:'打开工作空间',click:show},{label:'唤起意图栏',click:showPanel},
-      {type:'separator'},{label:'退出 AutOS 与本地服务',click:()=>app.quit()}
+      {label:'打开工作空间',click:show},{label:'文件、图片与选区面板',click:showPanel},
+      {type:'separator'},{label:'退出灵犀 OS 与本地服务',click:()=>app.quit()}
     ]));
     tray.on('click',show);
   } catch {tray=null;}
   function fail(reason) {
-    dialog.showErrorBox('AutOS 启动失败',reason);
+    dialog.showErrorBox('灵犀 OS 启动失败',reason);
     app.quit();
   }
   function boot(port=0) {

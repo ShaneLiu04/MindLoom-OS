@@ -25,21 +25,6 @@ function svg(tag, attrs) {
   return node;
 }
 
-// A single continuous landscape behind both the desktop and its content.
-for (let i = 0; i < 54; i++) {
-  $('#waves').append(svg('path', {
-    d: `M-10 ${330 + i * 5} C290 ${265 + i * 7} 390 ${550 - i} 680 ${444 + i}
-        S1090 ${230 + i * 7} 1290 ${360 + i * 2}`,
-    opacity: 0.25 - i * 0.004, 'stroke-width': 0.8
-  }));
-}
-for (let i = 1; i <= 100; i++) {
-  $('#sky').append(svg('circle', {
-    cx: (i * 733) % 1280, cy: (i * i * 83) % 490, r: i % 5 ? 0.65 : 1.2,
-    fill: '#a2eaff', opacity: (i % 9 + 1) / 14
-  }));
-}
-
 async function api(path, options) {
   const response = await fetch('/api/canvas' + path, {cache: 'no-store', ...options});
   profile=response.headers.get('X-Autos-Profile') || profile;
@@ -118,8 +103,8 @@ function trend(card, {items, unit = ''}) {
   plot.style.minWidth = `${items.length * 70}px`;
   const chart = svg('svg', {viewBox: '0 0 1000 100', preserveAspectRatio: 'none', 'aria-hidden': true});
   const gradient = svg('linearGradient', {id: `area-${$('#sections').childElementCount}`, x2: 0, y2: 1});
-  gradient.append(svg('stop', {offset: 0, 'stop-color': '#43eace', 'stop-opacity': .34}),
-    svg('stop', {offset: 1, 'stop-color': '#48afff', 'stop-opacity': .02}));
+  gradient.append(svg('stop', {offset: 0, 'stop-color': 'var(--tint)', 'stop-opacity': .22}),
+    svg('stop', {offset: 1, 'stop-color': 'var(--tint)', 'stop-opacity': 0}));
   chart.append(gradient);
   const min = Math.min(...values);
   const range = Math.max(...values) - min;
@@ -136,7 +121,7 @@ function trend(card, {items, unit = ''}) {
   });
   const inset = 500 / items.length;
   chart.append(svg('polygon', {points: `${inset},100 ${points.join(' ')} ${1000 - inset},100`, fill: `url(#${gradient.id})`}),
-    svg('polyline', {points: points.join(' '), fill: 'none', stroke: '#68f4db', 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke'}));
+    svg('polyline', {points: points.join(' '), fill: 'none', stroke: 'var(--tint)', 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke'}));
   plot.prepend(chart);
   viewport.append(plot);
   card.append(metric, viewport);
@@ -351,7 +336,7 @@ $('#export').onclick=async ()=>{
     if (!response.ok) throw new Error((await response.json()).error);
     const a=el('a');
     a.href=URL.createObjectURL(await response.blob());
-    a.download='AutOS.pptx';
+    a.download='MindLoom.pptx';
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),3000);
     $('#message').textContent='已生成可编辑汇报稿 · 包含来源、行号和版本摘要';

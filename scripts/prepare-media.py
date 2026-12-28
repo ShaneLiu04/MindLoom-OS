@@ -12,9 +12,48 @@ parser=argparse.ArgumentParser()
 parser.add_argument("--verify",action="store_true",help="offline: no downloads")
 parser.add_argument("--split",action="store_true",help="also extract independent ONNX encoders")
 parser.add_argument("--asr-only",action="store_true",help="prepare speech without vision weights")
+parser.add_argument("--voice",action="store_true",help="prepare only the streaming model for Talk")
 args=parser.parse_args()
 if args.split and args.asr_only:
     parser.error("--split requires vision weights")
+
+
+def voice():
+    """SenseVoice-Small int8. Any mirror is acceptable because the content hash is fixed."""
+    from urllib.request import urlopen
+    import shutil
+    folder=root/"sensevoice"
+    folder.mkdir(parents=True,exist_ok=True)
+    mirrors=["https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main/",
+             "https://www.modelscope.cn/models/pengzhendong/sherpa-onnx-sense-voice-zh-en-ja-ko-yue/resolve/master/"]
+    for name,digest in [("tokens.txt","f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"),
+                        ("model.int8.onnx","c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51")]:
+        def valid(path):
+            if not path.is_file():
+                return False
+            with path.open("rb") as stream:
+                return hashlib.file_digest(stream,"sha256").hexdigest()==digest
+        target,part=folder/name,folder/(name+".part")
+        for mirror in [] if args.verify else mirrors:
+            if valid(target):
+                break
+            try:
+                with urlopen(mirror+name,timeout=60) as response,part.open("wb") as output:
+                    shutil.copyfileobj(response,output)
+                if valid(part):
+                    part.replace(target)
+            except OSError as error:
+                print(f"{mirror.split('/')[2]}: {error}")
+        part.unlink(missing_ok=True)
+        if not valid(target):
+            raise SystemExit(f"Missing or altered sensevoice/{name}")
+    print("Verified SenseVoice-Small int8")
+
+
+if args.voice:
+    voice()
+    raise SystemExit
+
 for folder,repo,revision,files,digest in [
     ("vision","Xenova/chinese-clip-vit-base-patch16","f26904860903e70e050b8f48255e5f48401816e9",
      ["onnx/model_quantized.onnx","tokenizer.json","preprocessor_config.json","config.json"],

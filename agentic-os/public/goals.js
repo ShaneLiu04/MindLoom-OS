@@ -197,6 +197,8 @@ function render() {
     `${stamp(observation.time)}　观测 ${observation.value} ${point.unit} · ${observation.date} · ${observation.hash.slice(0,10)}`));
   body.append(log);
 }
+// Routine observations only extend the trail. They must not discard a half-written form.
+const basis=data=>JSON.stringify(data,(key,value)=>key==='trail'?undefined:value);
 function closeDialogs() {
   document.querySelectorAll('dialog[open]').forEach(d=>d.close());
   $('copy').textContent=$('instruction').value=$('decision').value='';
@@ -214,11 +216,11 @@ async function sync(body) {
     const token=document.cookie.split(/;\s*/).find(c=>c.startsWith('autos_system_csrf='))?.split('=')[1];
     const res=await fetch('/api/goals',{signal:AbortSignal.timeout(9000),cache:'no-store',...(body?{
       method:'POST',headers:{'Content-Type':'application/json','x-matrix-csrf':token||''},body:JSON.stringify(body)}:{})});
-    const data=await res.json();
+    const {processId:_,...data}=await res.json(); // The ledger id belongs to one write, not to the polled state.
     if (ticket!==epoch) return;
     if (!res.ok) throw new Error(data.error||'目标服务不可用');
     const changed=JSON.stringify(data)!==JSON.stringify(state);
-    if (body || (state && changed && document.querySelector('dialog[open]'))) {
+    if (body || (state && basis(data)!==basis(state) && document.querySelector('dialog[open]'))) {
       closeDialogs();
       if (!body) say('数据或偏好发生变化，请重新核对。');
     }
@@ -272,7 +274,7 @@ $('memories').onclick=()=>{if(state) preferences();};
 $('remember').onclick=()=>send({action:'remember',id:editing,style:$('style').value,instruction:$('instruction').value,confirm:true});
 $('export').onclick=()=>{
   const link=el('a');
-  link.download='AutOS-goal-memory.json';
+  link.download='MindLoom-goal-memory.json';
   link.href=URL.createObjectURL(new Blob([JSON.stringify(state.memories,null,2)],{type:'application/json'}));
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);

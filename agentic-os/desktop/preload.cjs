@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('autos', {
   clear: () => ipcRenderer.invoke('forget-file'),
   run: text => ipcRenderer.invoke('run-intent', text),
   hide: () => ipcRenderer.invoke('hide-panel'),
+  // One voice, not two: the native desktop talks through the capsule.
+  capsule: process.argv.includes('--autos-capsule')?()=>ipcRenderer.invoke('open-capsule'):undefined,
   tasks: () => ipcRenderer.invoke('open-tasks'),
   onGoals:process.argv.includes('--autos-board')?fn=>ipcRenderer.on('goal-inbox',(_e,count,discoveries)=>fn(count,discoveries)):undefined,
   canvas: intent => ipcRenderer.invoke('open-canvas',intent),

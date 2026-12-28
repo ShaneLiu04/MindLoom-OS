@@ -100,7 +100,7 @@ async function sync(body) {
     const csrf=document.cookie.split(/;\s*/).find(v=>v.startsWith('autos_system_csrf='))?.split('=')[1];
     const res=await fetch('/api/extensions',{cache:'no-store',signal:AbortSignal.timeout(8000),...(body?{
       method:'POST',headers:{'Content-Type':'application/json','x-matrix-csrf':csrf||''},body:JSON.stringify(body)}:{})});
-    const {preview:result,...next}=await res.json();
+    const {preview:result,processId:_,...next}=await res.json(); // The ledger id belongs to one write, not to the polled state.
     if (!res.ok) throw new Error(next.error);
     if (body || JSON.stringify(next)!==JSON.stringify(state)) {
       if (!body && pending && pending.action!=='install') $('confirm').close();

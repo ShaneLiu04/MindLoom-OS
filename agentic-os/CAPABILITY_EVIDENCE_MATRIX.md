@@ -2,7 +2,7 @@
 
 Status legend: **validated** = exercised by repeatable automated tests/experiments in this repo; **synthetic-baseline** = measured on synthetic corpora only; **mechanism-only** = implementation exists and is unit/scripted tested, no real-world quality evidence; **unvalidated** = no evidence yet.
 
-| Positioning claim (AutOS) | Current evidence | Status | Artifact paths |
+| Positioning claim (MindLoom) | Current evidence | Status | Artifact paths |
 | --- | --- | --- | --- |
 | IntentBar entry (text / voice / selection / shortcuts / `/commands`) | Text, selection, shortcuts, Web Speech voice wired; deterministic L1 routes tested | mechanism-only | `public/app.js`, `server/intent-runtime.js`, `tests/generalization.test.js` |
 | Three-tier semantic routing (L1 rules/cache → L2 small model → L3 agent) | L1 rules + frequency/corpus-version cache; L2/L3 are heuristic unless LLM configured; model tiers selectable; no real LLM latency/cost data | mechanism-only | `server/intent-runtime.js`, `server/llm.js`, `eval/report.json` |

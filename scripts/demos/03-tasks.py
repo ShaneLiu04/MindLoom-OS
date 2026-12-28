@@ -75,7 +75,7 @@ def record(root, browser):
             x,y = x+w-9,y+h-10
             draw.polygon([(x,y),(x+1,y+23),(x+7,y+17),(x+12,y+27),(x+17,y+24),
                           (x+12,y+15),(x+21,y+15)],fill="white",outline="#081a30",width=2)
-        draw.text((28,692),"AutOS   /   03",font=badge,fill="#78efdb",anchor="lm")
+        draw.text((28,692),"MindLoom   /   03",font=badge,fill="#78efdb",anchor="lm")
         draw.line((177,681,177,705),fill="#42647c",width=2)
         assert draw.textlength(caption,font=font)<1050
         draw.text((202,692),caption,font=font,fill="white",anchor="lm")

@@ -1,0 +1,241 @@
+/* MindLoom design system: tokens and shared components. Pages own layout only. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f5f5f7, #0e0e10);
+  --surface: light-dark(#ffffff, #1a1a1d);
+  --inset: light-dark(#f6f6f8, #232327);
+  --material: light-dark(#fafafcd1, #151518cc);
+  --fill: light-dark(#7878801f, #7878804a);
+  --fill-soft: light-dark(#78788012, #78788026);
+  --ink: light-dark(#1d1d1f, #f5f5f7);
+  --dim: light-dark(#66666c, #a3a3ab);
+  --edge: light-dark(#0000001a, #ffffff1f);
+  --edge-strong: light-dark(#0000002e, #ffffff38);
+  --tint: light-dark(#007aff, #0a84ff);
+  --accent: light-dark(#0062cc, #62b0ff);
+  --tint-soft: light-dark(#007aff14, #0a84ff2e);
+  --primary: light-dark(#1d1d1f, #f5f5f7);
+  --on-primary: light-dark(#ffffff, #131315);
+  --green: light-dark(#1b7a3a, #4bd97b);
+  --green-soft: light-dark(#34c7591f, #30d1582b);
+  --orange: light-dark(#a34a00, #ffb25c);
+  --orange-soft: light-dark(#ff95001f, #ff9f0a29);
+  --red: light-dark(#c4212a, #ff7a73);
+  --red-soft: light-dark(#ff3b3014, #ff453a29);
+  --c1: light-dark(#007aff, #0a84ff);
+  --c2: light-dark(#30b26b, #30d158);
+  --c3: light-dark(#ff9500, #ff9f0a);
+  --c4: light-dark(#8e8e93, #98989d);
+  --shadow-1: 0 1px 2px light-dark(#0000000a, #0000004d);
+  --shadow-2: 0 1px 2px light-dark(#0000000a, #0000004d), 0 12px 36px light-dark(#0000000f, #00000059);
+  --shadow-3: 0 24px 80px light-dark(#00000038, #000000b3);
+  --r-card: 18px;
+  --r-inner: 12px;
+  --r-control: 10px;
+  --font: -apple-system, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, "Microsoft YaHei UI", monospace;
+  /* Speech (circle) meets interface (square). Source: scripts/readme-art.py */
+  --logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Cpath d='M36 32C58.500 32 64 37.500 64 60S58.500 88 36 88 8 82.500 8 60 13.500 32 36 32Z' fill='%23111113'/%3E%3Ccircle cx='61' cy='35' r='27' fill='%230a6cff'/%3E%3CclipPath id='m'%3E%3Cpath d='M36 32C58.500 32 64 37.500 64 60S58.500 88 36 88 8 82.500 8 60 13.500 32 36 32Z'/%3E%3C/clipPath%3E%3Ccircle cx='61' cy='35' r='27' fill='%23ffffff' clip-path='url(%23m)'/%3E%3C/svg%3E");
+  /* Set by dock.css when the system shell is present. */
+  --side: 0px;
+  --tab: 0px;
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark; --logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Cpath d='M36 32C58.500 32 64 37.500 64 60S58.500 88 36 88 8 82.500 8 60 13.500 32 36 32Z' fill='%23f5f5f7'/%3E%3Ccircle cx='61' cy='35' r='27' fill='%234da3ff'/%3E%3CclipPath id='m'%3E%3Cpath d='M36 32C58.500 32 64 37.500 64 60S58.500 88 36 88 8 82.500 8 60 13.500 32 36 32Z'/%3E%3C/clipPath%3E%3Ccircle cx='61' cy='35' r='27' fill='%230e0e10' clip-path='url(%23m)'/%3E%3C/svg%3E") }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Cpath d='M36 32C58.500 32 64 37.500 64 60S58.500 88 36 88 8 82.500 8 60 13.500 32 36 32Z' fill='%23f5f5f7'/%3E%3Ccircle cx='61' cy='35' r='27' fill='%234da3ff'/%3E%3CclipPath id='m'%3E%3Cpath d='M36 32C58.500 32 64 37.500 64 60S58.500 88 36 88 8 82.500 8 60 13.500 32 36 32Z'/%3E%3C/clipPath%3E%3Ccircle cx='61' cy='35' r='27' fill='%230e0e10' clip-path='url(%23m)'/%3E%3C/svg%3E") } }
+
+*, ::before, ::after { box-sizing: border-box }
+[hidden] { display: none !important }
+html { background: var(--bg); scrollbar-color: var(--edge-strong) transparent }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  padding: 0 0 var(--tab) var(--side);
+  background: var(--bg);
+  color: var(--ink);
+  font: 14.5px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+main { width: min(1180px, 100% - 56px); margin: auto; padding: 26px 0 48px }
+h1, h2, h3, p { margin: 0 }
+h1 { font-size: 28px; font-weight: 680; line-height: 1.2; letter-spacing: -.022em; overflow-wrap: anywhere }
+h2 { font-size: 17px; font-weight: 640; line-height: 1.35; letter-spacing: -.01em }
+h3 { font-size: 15px; font-weight: 620 }
+p, small, label, time, summary { color: var(--dim) }
+small { font-size: 12.5px }
+a { color: var(--accent); text-decoration: none }
+a:hover { text-decoration: underline; text-underline-offset: 3px }
+pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere }
+summary { cursor: pointer }
+svg { flex: none }
+:focus-visible { outline: 2.5px solid var(--tint); outline-offset: 2px }
+::selection { background: light-dark(#007aff38, #0a84ff75) }
+
+/* Controls */
+button, select, .button {
+  font: 500 13.5px/1.35 var(--font);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-control);
+  padding: 7px 14px;
+  min-width: 0;
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+button:hover:not(:disabled), select:hover:not(:disabled) { background: var(--inset); border-color: var(--edge-strong) }
+button:active:not(:disabled) { background: var(--fill) }
+button:disabled, select:disabled { opacity: .42; cursor: default }
+button.primary, button.primary:hover:not(:disabled) {
+  color: var(--on-primary);
+  background: var(--primary);
+  border-color: transparent;
+  font-weight: 600;
+}
+button.primary:hover:not(:disabled) { opacity: .86 }
+button.danger { color: var(--red) }
+input, textarea {
+  font: 14.5px/1.5 var(--font);
+  color: inherit;
+  background: var(--inset);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-control);
+  padding: 8px 12px;
+  min-width: 0;
+}
+input:focus, textarea:focus { outline: none; border-color: var(--tint); box-shadow: 0 0 0 3.5px var(--tint-soft) }
+::placeholder { color: var(--dim); opacity: .85 }
+input[type=checkbox] { accent-color: var(--tint); width: 16px; height: 16px; padding: 0; margin: 0 6px 0 0; vertical-align: -3px; flex: none }
+
+/* The one place an intent is typed, on every page. */
+.composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 7px 7px 18px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 24px;
+  box-shadow: var(--shadow-2);
+  transition: border-color .15s, box-shadow .15s;
+}
+.composer:focus-within { border-color: var(--edge-strong); box-shadow: var(--shadow-2), 0 0 0 4px var(--fill-soft) }
+.composer input, .composer input:focus {
+  flex: 1;
+  font-size: 16px;
+  padding: 7px 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.composer button { border-radius: 18px; flex: none; padding: 8px 16px }
+.composer > svg { width: 20px; height: 20px; color: var(--dim) }
+
+.segmented { display: inline-flex; padding: 2px; gap: 2px; background: var(--fill); border-radius: var(--r-control) }
+.segmented button, .segmented button:hover:not(:disabled) { border: 0; background: none; padding: 5px 13px; border-radius: 8px }
+.segmented button[aria-pressed=true], .segmented button[aria-pressed=true]:hover:not(:disabled) {
+  background: light-dark(#fff, #636369);
+  box-shadow: 0 1px 4px #0000001f;
+  font-weight: 600;
+}
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-card);
+  padding: 18px 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+.row > :first-child { margin-right: auto }
+.page-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 18px }
+.page-head > :first-child { margin-right: auto; min-width: 0 }
+.tag { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 560; background: var(--fill-soft); color: var(--dim); white-space: nowrap }
+
+#status { color: var(--dim); font-size: 13px }
+#status:not(:empty)::before, #sync:not(:empty)::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 7px 1px 0;
+  border-radius: 50%;
+  background: light-dark(#34c759, #30d158);
+}
+.offline #status::before, #status.offline::before, .offline #sync::before { background: light-dark(#ff9500, #ff9f0a) }
+
+/* Sheets */
+dialog {
+  width: min(580px, 100% - 32px);
+  max-height: 90dvh;
+  padding: 24px;
+  overflow: auto;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 24px;
+  box-shadow: var(--shadow-3);
+  overflow-wrap: anywhere;
+}
+dialog::backdrop { background: light-dark(#00000033, #00000085); backdrop-filter: blur(6px) }
+dialog h2 { font-size: 20px }
+dialog .row, dialog .actions { margin-top: 18px }
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] { animation: sheet .18s cubic-bezier(.2, .8, .3, 1) }
+  @keyframes sheet { from { opacity: 0; transform: translateY(10px) scale(.985) } }
+}
+
+/* Extension results share one renderer on the board and in the capability centre. */
+.extension-view { max-height: 370px; overflow: auto }
+.extension-view > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 10px 2px; border-top: 1px solid var(--edge) }
+.extension-view > p { padding-bottom: 8px; font-size: 13px }
+.extension-view b { font-variant-numeric: tabular-nums; font-weight: 640 }
+.extension-view i { grid-column: 1 / -1; height: 6px; border-radius: 6px; background: var(--tint) }
+
+/* Toolbar */
+body > header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 0 24px;
+  background: var(--material);
+  border-bottom: 1px solid var(--edge);
+  backdrop-filter: saturate(1.6) blur(22px);
+}
+.brand, .brand:hover {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: auto;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 660;
+  letter-spacing: -.02em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.brand::before { content: ""; width: 26px; height: 26px; background: var(--logo) center / contain no-repeat }
+body > header a:not(.brand), body > header button:not(.primary) {
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dim);
+  background: none;
+  border-color: transparent;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+body > header a:not(.brand):hover, body > header button:not(.primary):hover:not(:disabled) { background: var(--fill-soft); color: var(--ink); text-decoration: none }
+
+@media (max-width: 850px) {
+  main { width: calc(100% - 28px); padding-top: 18px }
+  h1 { font-size: 25px }
+  body > header { padding: 4px 14px; flex-wrap: wrap }
+  .panel { padding: 15px }
+  .composer { padding-left: 14px }
+  dialog { padding: 18px }
+}

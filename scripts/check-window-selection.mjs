@@ -22,7 +22,7 @@ public static class TestEdit {
 }
 '@
 $form=New-Object Windows.Forms.Form
-$form.Text='AutOS selection test'
+$form.Text='MindLoom selection test'
 $form.StartPosition='Manual'
 $form.Left=20
 $form.Top=20

@@ -27,8 +27,8 @@ test('http server: auth+CSRF baseline, security headers, API contract, traversal
     assert.equal(html.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(html.headers.get('x-frame-options'), 'DENY');
     const page = await html.text();
-    assert.match(page, /AutOS/);
-    assert.match(await (await fetch(`${base}/index.html`)).text(), /AutOS/);
+    assert.match(page, /MindLoom/);
+    assert.match(await (await fetch(`${base}/index.html`)).text(), /MindLoom/);
 
     const setCookies = html.headers.getSetCookie();
     assert.ok(setCookies.some((c) => c.startsWith('matrix_session=')));

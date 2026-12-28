@@ -12,9 +12,9 @@ POINTER = [(0, 0), (1, 23), (7, 17), (12, 27), (17, 24), (12, 15), (21, 15)]
 
 def draw_pointer(draw, x, y, pressed=False):
     if pressed:
-        draw.ellipse((x-19, y-19, x+19, y+19), outline="#12ceb1", width=4)
+        draw.ellipse((x-19, y-19, x+19, y+19), outline="#0a84ff", width=4)
     draw.polygon([(x+dx, y+dy) for dx, dy in POINTER],
-                 fill="white", outline="#081a30", width=2)
+                 fill="white", outline="#1d1d1f", width=2)
 
 
 class Recording:
@@ -29,13 +29,13 @@ class Recording:
         self.caption = ""
 
     def _footer(self, draw, caption):
-        draw.text((28, 692), f"AutOS   /   {self.episode}", anchor="lm",
-                  font=self.label, fill="#78efdb")
-        draw.line((177, 681, 177, 705), fill="#42647c", width=2)
-        assert draw.textlength(caption, font=self.font) < 1050
-        draw.text((202, 692), caption, anchor="lm", font=self.font, fill="white")
+        draw.text((28, 692), f"MindLoom OS   /   {self.episode}", anchor="lm",
+                  font=self.label, fill="#62b0ff")
+        draw.line((236, 681, 236, 705), fill="#48484c", width=2)
+        assert draw.textlength(caption, font=self.font) < 1000
+        draw.text((258, 692), caption, anchor="lm", font=self.font, fill="white")
 
-    def add_frame(self, image, caption, ms, box=None, background="#0c2034"):
+    def add_frame(self, image, caption, ms, box=None, background="#1d1d1f"):
         shot = image if image.mode == "RGB" else image.convert("RGB")
         assert shot.width <= 1280 and shot.height <= 666
         frame = Image.new("RGB", (1280, 720), background)
@@ -53,7 +53,7 @@ class Recording:
         page.mouse.move(*self.pointer)
 
     def _frame(self, ms, pressed=False, preview=None):
-        frame = Image.new("RGB", (1280, 720), "#0c2034")
+        frame = Image.new("RGB", (1280, 720), "#1d1d1f")
         with Image.open(io.BytesIO(self.page.screenshot())) as shot:
             assert shot.size == (1280, 666)
             frame.paste(shot)

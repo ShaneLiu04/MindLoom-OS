@@ -151,6 +151,11 @@ export class StreamAsr {
     this.#send({type:'begin',id});
   }
 
+  // Names already in the workspace correct same-sounding words. They never leave this machine.
+  vocabulary(terms) {
+    this.#send({type:'vocabulary',terms:terms.filter(t=>/^[\p{sc=Han}]{2,12}$/u.test(t)).slice(0,60)});
+  }
+
   audio(id,bytes) {
     if (!(bytes instanceof Uint8Array) || !bytes.length) return false;
     return this.#send({type:'audio',id,pcm:Buffer.from(bytes).toString('base64')});

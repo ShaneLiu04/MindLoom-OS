@@ -56,7 +56,7 @@ def run(root, browser):
         expect(trend.locator("strong")).to_have_text("86.4",timeout=20000)
         expect(page.locator("[data-type]")).to_have_count(3)
         if (APP/"build/craft/java.args").is_file():
-            expect(page.locator("#stats")).to_contain_text("AutOS RRF")
+            expect(page.locator("#stats")).to_contain_text("灵犀 OS RRF")
         else:
             expect(page.locator("#stats")).to_contain_text("FTS5")
         expect(page.locator("#sections")).not_to_contain_text("云帆")

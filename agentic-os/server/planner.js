@@ -514,7 +514,7 @@ export async function buildOfflineSurface({ intent, content, ctx = {} }) {
         title: h,
         bullets: p.sentences.slice(i * 2, i * 2 + 3).map((s) => truncate(s, 62)),
       })),
-      { layout: 'end', title: '谢谢', subtitle: '由 AutOS · Surface Runtime 生成' },
+      { layout: 'end', title: '谢谢', subtitle: '由灵犀 OS · Surface Runtime 生成' },
     ];
     const sections = [
       { id: 'SECTION-PPT-DECK', title: '演示文稿', span: 12, type: 'ppt', data: { slides, theme: 'dark-blue' } },

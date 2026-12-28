@@ -124,12 +124,12 @@ function sparkline(points) {
     for (const [k,v] of Object.entries(attrs)) child.setAttribute(k,v);
     svg.append(child);
   };
-  for (const y of [20,55,90]) append('line',{x1:10,x2:370,y1:y,y2:y,stroke:'#34556b','stroke-dasharray':'3 6'});
-  append('polygon',{points:`10,104 ${coords.join(' ')} 370,104`,fill:'#6ce4ca',opacity:.095});
-  append('polyline',{points:coords.join(' '),fill:'none',stroke:'#73ecd4','stroke-width':3});
+  for (const y of [20,55,90]) append('line',{x1:10,x2:370,y1:y,y2:y,stroke:'var(--edge)'});
+  append('polygon',{points:`10,104 ${coords.join(' ')} 370,104`,fill:'var(--tint)',opacity:.1});
+  append('polyline',{points:coords.join(' '),fill:'none',stroke:'var(--tint)','stroke-width':2.5});
   coords.forEach(([cx,cy],i)=>{
-    if (i===coords.length-1) append('circle',{cx,cy,r:10,fill:'#6dfad4',opacity:.22});
-    append('circle',{cx,cy,r:4,fill:'#a2ffe9'});
+    if (i===coords.length-1) append('circle',{cx,cy,r:9,fill:'var(--tint)',opacity:.2});
+    append('circle',{cx,cy,r:3.5,fill:'var(--tint)'});
   });
   return svg;
 }
@@ -302,7 +302,7 @@ function renderCard(card) {
     const compact=card.view==='compact';
     const preview=compact && card.text.length>140?card.text.slice(0,140)+'…':card.text;
     if (card.type==='note') {
-      const label=el('small','REVIEW NOTE  /  人工批注');
+      const label=el('small','人工批注');
       label.className='note-label';
       node.append(label);
     }

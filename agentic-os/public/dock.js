@@ -1,21 +1,32 @@
 import {options,route,byPath,pageFor} from './workspace-entry.js';
 import {handoffActions,handoffHref} from './handoff.js';
-const native=new URL(import.meta.url).searchParams.has('desktop');
 const en=()=>sessionStorage.getItem('autos-language')==='en';
 const local=(zh,english)=>en()?english:zh;
 // Shared by the native host and the Linux system session. Links carry no source text.
 const icons={
   home:'M3 10 12 3l9 7v11H3Z M9 21v-7h6v7',
+  talk:'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Z M5 11a7 7 0 0 0 14 0 M12 18v3',
   canvas:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M16 16l6 6',
   board:'M3 3h8v18H3Z M15 3h6v7h-6Z M15 14h6v7h-6Z',
+  studio:'M4 16 17 3l4 4-13 13-5 1Z M14 6l4 4',
   history:'M4 7a9 9 0 1 1-1 9 M3 2v6h6 M12 7v6l4 2',
   goals:'M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0 M16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0',
   activity:'M2 13h5l3-9 4 16 3-7h5',
-  studio:'M4 16 17 3l4 4-13 13-5 1Z M14 6l4 4',
   extensions:'M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M17 14v7 M14 17h7',
   loop:'M4 12a8 8 0 0 1 14-5 M20 3v5h-5 M20 12a8 8 0 0 1-14 5 M4 21v-5h5',
   control:'M3 7h18 M3 17h18 M9 4v6 M15 14v6'
 };
+// The first name in each group opens a visual gap; `tabs` are the phone-width tab bar.
+const gaps=new Set(['history','extensions']),tabs=new Set(['home','talk','canvas','board','goals']);
+function glyph(shape) {
+  const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  icon.setAttribute('viewBox','0 0 24 24');
+  icon.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(icon.namespaceURI,'path');
+  path.setAttribute('d',shape);
+  icon.append(path);
+  return icon;
+}
 const dock=document.createElement('div');
 dock.id='autos-dock';
 dock.setAttribute('role','navigation');
@@ -26,18 +37,15 @@ for (const [id,shape] of Object.entries(icons)) {
   a.href=url;
   a.dataset.autosRoute=id;
   if (location.pathname===url) a.setAttribute('aria-current','page');
-  const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  icon.setAttribute('viewBox','0 0 24 24');
-  const path=document.createElementNS(icon.namespaceURI,'path');
-  path.setAttribute('d',shape);
-  icon.append(path);
-  a.append(icon);
+  if (gaps.has(id)) a.className='gap';
+  if (tabs.has(id)) a.dataset.tab='';
+  a.append(glyph(shape),document.createElement('span'));
   dock.append(a);
 }
-if (native) document.body.append(dock);
+document.body.append(dock);
 const palette=document.createElement('dialog');
 palette.id='autos-palette';
-palette.setAttribute('aria-label','AutOS');
+palette.setAttribute('aria-label','灵犀 OS');
 const field=document.createElement('input');
 field.autocomplete='off';
 field.maxLength=240;
@@ -48,10 +56,24 @@ document.body.append(palette);
 const launcher=document.createElement('button');
 launcher.type='button';
 launcher.id='autos-commands';
-launcher.textContent='Ctrl K';
+const launcherName=document.createElement('span'),shortcut=document.createElement('kbd');
+shortcut.textContent='Ctrl K';
+launcher.append(glyph('M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M16 16l6 6'),launcherName,shortcut);
 launcher.onclick=show;
-if (native) dock.prepend(launcher);
-else document.querySelector('body > header')?.append(launcher);
+const mark=document.createElement('div');
+mark.className='dock-brand';
+
+dock.prepend(mark,launcher);
+const appearance=document.createElement('button');
+appearance.type='button';
+appearance.id='autos-theme';
+appearance.append(glyph('M12 3a9 9 0 1 0 0 18Z M12 3a9 9 0 0 1 0 18'),document.createElement('span'));
+appearance.onclick=()=>{
+  const order=['auto','light','dark'];
+  window.autosTheme?.set(order[(order.indexOf(window.autosTheme.get())+1)%3]);
+  translate();
+};
+dock.append(appearance);
 function translate() {
   const catalog=options({craft:true},en());
   for (const a of dock.querySelectorAll('a')) {
@@ -59,10 +81,15 @@ function translate() {
     const name=entry&&(en()?entry.en:entry.zh)||catalog.find(item=>item.href===a.getAttribute('href'))?.title;
     if (name) {
       a.title=name;
-      const svg=a.querySelector('svg');
-      a.replaceChildren(svg,document.createTextNode(name));
+      a.querySelector('span').textContent=name;
     }
   }
+  mark.textContent=local('灵犀 OS','MindLoom OS');
+  launcherName.textContent=local('搜索','Search');
+  const theme=window.autosTheme?.get()||'auto';
+  appearance.querySelector('span').textContent={auto:local('外观：跟随系统','Theme: system'),
+    light:local('外观：浅色','Theme: light'),dark:local('外观：深色','Theme: dark')}[theme];
+  appearance.title=appearance.textContent;
   launcher.title=local('查找操作或输入意图','Find actions or enter an intent');
   launcher.setAttribute('aria-label',launcher.title);
 }
@@ -85,6 +112,26 @@ if (header) {
     a.title=en()?entry.en:entry.zh;
   }
 }
+// A header holding only destinations repeats the sidebar, so the page starts at its title.
+if (header) header.toggleAttribute('data-bare',[...header.children].every(n=>n.matches('.brand,[data-autos-route]')));
+
+// Pending work is visible from every page, not only from Home.
+async function badges() {
+  if (document.hidden) return;
+  try {
+    const res=await fetch('/api/system',{cache:'no-store',signal:AbortSignal.timeout(6000)});
+    if (!res.ok) return;
+    const counts=new Map(options(await res.json(),en()).map(item=>[item.href,item.count]));
+    for (const a of dock.querySelectorAll('a')) {
+      const count=counts.get(a.getAttribute('href'));
+      if (count) a.dataset.count=count>99?'99+':count;
+      else delete a.dataset.count;
+    }
+  } catch { /* the page reports connection state itself */ }
+}
+badges();
+setInterval(badges,8000);
+document.addEventListener('visibilitychange',badges);
 document.documentElement.dataset.autosPage=byPath(location.pathname)?.id||'';
 
 // One reviewed-text rail for in-page selections, including evidence and transcripts.
@@ -236,6 +283,11 @@ document.addEventListener('keydown',event=>{
       event.preventDefault();
       list.children[cursor]?.click();
     }
+    return;
+  }
+  if (event.code==='F9' && !event.repeat && location.pathname!==pageFor('talk') && !document.querySelector('dialog[open]')) {
+    event.preventDefault();
+    location.assign(pageFor('talk')+'#listen');
     return;
   }
   if ((event.ctrlKey||event.metaKey) && event.code==='KeyK' && !event.repeat &&

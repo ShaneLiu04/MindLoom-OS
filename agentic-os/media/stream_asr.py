@@ -84,6 +84,48 @@ def decode_pcm(raw: bytes):
     return audio
 
 
+_FUZZY = [("zh", "z"), ("ch", "c"), ("sh", "s"), ("ing", "in"), ("eng", "en"), ("ang", "an")]
+
+
+def _sound(text):
+    try:
+        from pypinyin import lazy_pinyin
+    except ImportError:  # optional: transcripts are used as recognised
+        return None
+    sounds = []
+    for syllable in lazy_pinyin(text):
+        for wide, narrow in _FUZZY:
+            syllable = syllable.replace(wide, narrow)
+        sounds.append(syllable)
+    return sounds
+
+
+def restore_names(text, terms):
+    """Replace a same-sounding span with the exact name used in the workspace."""
+    for term in terms:
+        size, target = len(term), _sound(term)
+        if target is None or term in text:
+            continue
+        for start in range(len(text) - size + 1):
+            span = text[start:start + size]
+            if all("\u4e00" <= char <= "\u9fff" for char in span) and _sound(span) == target:
+                text = text[:start] + term + text[start + size:]
+                break
+    # "<name>项目" tells us a name is expected, so a near sound is enough if only one name fits.
+    at = text.find("项目")
+    if at > 0 and not any(term in text for term in terms):
+        near = [term for term in terms if len(term) <= at and _near(_sound(text[at - len(term):at]), _sound(term))]
+        if len(near) == 1:
+            text = text[:at - len(near[0])] + near[0] + text[at:]
+    return text
+
+
+def _near(heard, name):
+    if not heard or not name or len(heard) != len(name) or len(name) < 2:
+        return False
+    return heard[0] == name[0] and all(a[:1] == b[:1] for a, b in zip(heard, name))
+
+
 def main():
     whisper_dir = Path(sys.argv[1])
     sensevoice_dir = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("")
@@ -96,6 +138,7 @@ def main():
           "loadMs": round((time.perf_counter() - started) * 1000)})
 
     buffers = {}
+    terms = []
 
     def clean(text):
         value = (text or "").strip()
@@ -105,7 +148,7 @@ def main():
             value = converter().convert(value)
         except Exception:
             pass
-        return " ".join(value.split())
+        return restore_names(" ".join(value.split()), terms)
 
     for line in sys.stdin:
         line = line.strip()
@@ -121,6 +164,8 @@ def main():
         if kind == "begin":
             buffers.pop(ident, None)
             buffers[ident] = bytearray()
+        elif kind == "vocabulary":
+            terms[:] = [str(term) for term in request.get("terms") or []][:60]
         elif kind == "cancel":
             buffers.pop(ident, None)
         elif kind == "audio":
@@ -151,4 +196,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":  # hearing must not queue behind a long batch job; it is busy only while someone speaks
+        import ctypes
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(-1), 0x8000)
     raise SystemExit(main() or 0)

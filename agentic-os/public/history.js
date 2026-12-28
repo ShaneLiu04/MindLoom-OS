@@ -271,7 +271,7 @@ async function refresh(command) {
   saveState();
   const checkKeys=[...selected.keys()];
   try {
-    const data=await api(command);
+    const {processId:_,...data}=await api(command);
     const changed=JSON.stringify(state)!==JSON.stringify(data);
     if (!state && query.focus && data.facts[0]?.key===query.focus) {
       selected.set(query.focus,data.facts[0]);

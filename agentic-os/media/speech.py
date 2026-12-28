@@ -145,7 +145,31 @@ def transcribe(path: str, model_dir: str, max_seconds: float, checkpoint=None) -
             audio = _decode(source, min(max_seconds, 3600))
     except (av.FFmpegError, OSError, ValueError):
         return []
-    return recognize_audio(audio, model_dir, max_seconds, checkpoint)
+    cues = recognize_audio(audio, model_dir, max_seconds, checkpoint)
+    return _reread(audio, cues, Path(model_dir).parent / "sensevoice", checkpoint)
+
+
+def _reread(audio, cues, directory, checkpoint=None):
+    """Whisper sets the time of each cue. The stronger Chinese model, when present, sets its words."""
+    language = os.getenv("AUTOS_ASR_LANGUAGE", "").strip().lower() or "zh"
+    if not cues or language not in ("zh", "en", "ja", "ko", "yue") or not (directory / "model.int8.onnx").is_file():
+        return cues
+    try:
+        import sherpa_onnx
+        _model.cache_clear()
+        if checkpoint:
+            checkpoint()
+        model = sherpa_onnx.OfflineRecognizer.from_sense_voice(
+            model=str(directory / "model.int8.onnx"), tokens=str(directory / "tokens.txt"),
+            num_threads=2, language=language, use_itn=True)
+        for cue in cues:
+            stream = model.create_stream()
+            stream.accept_waveform(_RATE, audio[max(0, int((cue["start"] - .2) * _RATE)):int((cue["end"] + .2) * _RATE)])
+            model.decode_stream(stream)
+            cue["text"] = stream.result.text.strip() or cue["text"]
+    except (ImportError, RuntimeError, MemoryError):
+        pass
+    return cues
 
 
 def recognize_audio(audio, model_dir, max_seconds, checkpoint=None):
