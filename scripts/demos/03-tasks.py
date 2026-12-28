@@ -48,7 +48,7 @@ def job(root, state):
 
 def record(root, browser):
     frames, durations, errors = [], [], []
-    font = ImageFont.truetype("segoeui.ttf",23)
+    font = ImageFont.truetype("seguisb.ttf",23)
     badge = ImageFont.truetype("segoeuib.ttf",18)
 
     def open_page(url):
@@ -63,7 +63,7 @@ def record(root, browser):
             expect(target).to_be_visible()
             target.hover()
         page.wait_for_timeout(90)
-        frame = Image.new("RGB",(1280,720),"#112946")
+        frame = Image.new("RGB",(1280,720),"#0c2034")
         with Image.open(io.BytesIO(page.screenshot())) as image:
             frame.paste(image)
         draw = ImageDraw.Draw(frame)
@@ -71,14 +71,14 @@ def record(root, browser):
             box = target.bounding_box()
             x,y,w,h = (box[k] for k in ("x","y","width","height"))
             assert x>=0 and x+w<=1280 and y>=0 and y+h<=666,box
-            draw.rounded_rectangle((x-4,y-4,x+w+4,y+h+4),12,outline="#ff922e",width=3)
+            draw.rounded_rectangle((x-4,y-4,x+w+4,y+h+4),12,outline="#12ceb1",width=3)
             x,y = x+w-9,y+h-10
-            draw.polygon([(x,y),(x+1,y+22),(x+7,y+17),(x+12,y+26),(x+16,y+24),
-                          (x+11,y+15),(x+19,y+14)],fill="#10233c",outline="white",width=2)
-        draw.text((28,693),"AutOS   /   A03",font=badge,fill="#81d9ff",anchor="lm")
-        draw.line((177,680,177,706),fill="#547293",width=2)
+            draw.polygon([(x,y),(x+1,y+23),(x+7,y+17),(x+12,y+27),(x+17,y+24),
+                          (x+12,y+15),(x+21,y+15)],fill="white",outline="#081a30",width=2)
+        draw.text((28,692),"AutOS   /   03",font=badge,fill="#78efdb",anchor="lm")
+        draw.line((177,681,177,705),fill="#42647c",width=2)
         assert draw.textlength(caption,font=font)<1050
-        draw.text((200,692),caption,font=font,fill="white",anchor="lm")
+        draw.text((202,692),caption,font=font,fill="white",anchor="lm")
         frames.append(frame.quantize(200))
         durations.append(ms)
 

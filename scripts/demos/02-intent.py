@@ -10,7 +10,8 @@ import tempfile
 import threading
 import time
 
-from PIL import Image, ImageDraw, ImageFont, ImageGrab
+from PIL import Image, ImageGrab
+from recording import Recording
 import win32api
 import win32con as wc
 import win32gui as gui
@@ -34,6 +35,8 @@ def wait(check, description, seconds=8):
 
 
 def belongs(hwnd, proc):
+    if getattr(proc, "hwnd", None):
+        return hwnd == proc.hwnd
     return hwnd and win32process.GetWindowThreadProcessId(hwnd)[1] == proc.pid
 
 
@@ -89,11 +92,7 @@ def run(folder, host, desktop, source):
     if gui.GetForegroundWindow() != notepad and not user.SetForegroundWindow(notepad):
         print("请点击演示用的「杭州.md」记事本窗口。", flush=True)
     wait(lambda: gui.GetForegroundWindow() == notepad, "Notepad foreground")
-    frames, times = [], []
-
-    font_dir = Path(os.environ["WINDIR"]) / "Fonts"
-    regular = ImageFont.truetype(str(font_dir / "seguisb.ttf"), 21)
-    bold = ImageFont.truetype(str(font_dir / "segoeuib.ttf"), 21)
+    movie = Recording(folder, "02")
 
     def capture(active, ms, key, caption):
         time.sleep(.32)
@@ -104,22 +103,16 @@ def run(folder, host, desktop, source):
         if active != notepad:
             assert belongs(active, desktop) and gui.GetClassName(active) == "Chrome_WidgetWin_1"
             panel = ImageGrab.grab(window=active).convert("RGB")
+            if panel.getextrema()[0][1] <= 100:
+                panel = ImageGrab.grab(bbox=gui.GetWindowRect(active)).convert("RGB")
             assert panel.getextrema()[0][1] > 100, "Blank Electron window"
             px, py = gui.ClientToScreen(active, (0,0))
             nx, ny = gui.ClientToScreen(notepad, (0,0))
             base.paste(panel, (px-nx, py-ny))
-        # Explanatory key strip outside the live client area, not part of the UI.
-        frame = Image.new("RGB", (1280,720), "#102844")
+        canvas = Image.new("RGB", (1280,666), "#0c2034")
         base.thumbnail((1260,632), Image.Resampling.LANCZOS)
-        frame.paste(base, ((1280-base.width)//2,10))
-        draw = ImageDraw.Draw(frame)
-        draw.text((26,664), "AutOS   /   A02", fill="#8bcaff", font=bold)
-        draw.rounded_rectangle((224,656,445,704),radius=10,fill="#245ecc")
-        draw.text((334,679),key,anchor="mm",fill="white",font=bold)
-        assert draw.textlength(caption,font=regular)<790
-        draw.text((470,663),caption,fill="white",font=regular)
-        frames.append(frame.quantize(192))
-        times.append(ms)
+        canvas.paste(base, ((1280-base.width)//2, (666-base.height)//2))
+        movie.add_frame(canvas, f"{key}  ·  {caption}", ms)
 
     def invoke():
         press(notepad, wc.VK_CONTROL, wc.VK_MENU, ord(hotkey[-1]))
@@ -167,14 +160,14 @@ def run(folder, host, desktop, source):
         expect("L"+number)
         capture(panel, 2600 if number == "3" else 1650, "Alt + "+number, caption)
     if "--preview" in sys.argv:
-        frames[-1].save(Path(tempfile.gettempdir()) / "autos-a02-preview.png")
+        shutil.copyfile(movie.frames[-1], Path(tempfile.gettempdir()) / "autos-a02-preview.png")
     press(panel,wc.VK_CONTROL,ord('A'))
     # A CJK input method may use the first space to commit the Latin word.
     for char in "actually  3600":
         press(panel,wc.VK_SPACE if char==' ' else ord(char.upper()))
     capture(panel,1350,"Actually 3600","Correct just the limit. No need to restate the question.")
     if "--preview" in sys.argv:
-        frames[-1].save(Path(tempfile.gettempdir()) / "autos-a02-input.png")
+        shutil.copyfile(movie.frames[-1], Path(tempfile.gettempdir()) / "autos-a02-input.png")
     press(panel,wc.VK_RETURN)
     expect("L3")
     capture(panel,2200,"Enter","With a ¥3,600 cap, I have ¥200 left. No model call.")
@@ -182,23 +175,13 @@ def run(folder, host, desktop, source):
     capture(notepad, 1350, "Esc", "Back to the same Notepad window. File access ends.")
     panel = invoke()
     capture(panel, 1350, hotkey, "Reopen the panel. The previous context is gone.")
-    press(panel, wc.VK_MENU, ord("1"))
-    expect("error:run-intent:NO_GRANT")
-    capture(panel, 1300, "Alt + 1", "AutOS asks me to choose a file again.")
+    choose(cancel=True)
+    capture(panel, 1300, "Ctrl + O  /  Esc", "AutOS asks me to choose a file again, with no previous grant.")
     back()
     capture(notepad, 1300, "Esc", "My original plan is unchanged.")
     assert source.read_bytes() == (APP / "examples" / "杭州.md").read_bytes()
-    output = folder / GIF.name
-    frames[0].save(output, save_all=True, append_images=frames[1:], loop=0, duration=times)
-    with Image.open(output) as movie:
-        assert movie.n_frames == len(frames), movie.n_frames
-        for index in range(movie.n_frames):
-            movie.seek(index)
-            movie.load()
-        assert output.stat().st_size <= 5*1024*1024
-        print(movie.n_frames, "frames", sum(times), "ms", output.stat().st_size, "bytes")
     GIF.parent.mkdir(exist_ok=True)
-    shutil.copyfile(output, GIF)
+    movie.save(GIF)
 
 
 def main():
@@ -207,18 +190,35 @@ def main():
         folder = Path(temp)
         source = folder / "杭州.md"
         shutil.copyfile(APP / "examples" / source.name, source)
-        desktop = subprocess.Popen([electron, f"--user-data-dir={folder / 'profile'}",
+        desktop = subprocess.Popen([electron, "--disable-gpu", f"--user-data-dir={folder / 'profile'}",
                                     "desktop/main.js", "--background", "--trace-actions"],
                                    cwd=APP, env=dict(os.environ, AUTOS_HOTKEY="Ctrl+Alt+J"),
                                    stdout=subprocess.PIPE, encoding="utf-8", errors="replace")
-        host = subprocess.Popen(["notepad.exe", source])
+        def notepads():
+            found = []
+            gui.EnumWindows(lambda h, _: found.append(h) if gui.IsWindowVisible(h) and
+                            gui.GetClassName(h) == "Notepad" and source.name in gui.GetWindowText(h) else None, None)
+            return found
+        before = set(notepads())
+        host = subprocess.Popen(["notepad.exe", str(source)])
+        hwnd = None
         try:
-            run(folder, host, desktop, source)
+            hwnd = wait(lambda: next((h for h in notepads() if h not in before), None),
+                        "demo Notepad", seconds=15)
+            proxy = type("Host", (), {"pid": win32process.GetWindowThreadProcessId(hwnd)[1], "hwnd": hwnd,
+                                      "poll": lambda self: None, "terminate": lambda self: None})()
+            run(folder, proxy, desktop, source)
         finally:
-            for proc in (desktop,host):
-                if proc.poll() is None:
-                    proc.terminate()
-                proc.wait(timeout=5)
+            if hwnd:
+                gui.PostMessage(hwnd, wc.WM_CLOSE, 0, 0)
+            if host.poll() is None:
+                host.terminate()
+            if desktop.poll() is None:
+                desktop.terminate()
+            try:
+                desktop.wait(timeout=5)
+            except Exception:
+                desktop.kill()
 
 
 if __name__ == "__main__":

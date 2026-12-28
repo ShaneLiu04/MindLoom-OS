@@ -9,8 +9,9 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 from playwright.sync_api import expect, sync_playwright
+from recording import Recording
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "agentic-os"
@@ -35,41 +36,30 @@ def service(directory):
 
 
 def record(browser, directory):
-    frames, durations = [], []
     errors = []
-    font = ImageFont.truetype("seguisb.ttf", 24)
-    small = ImageFont.truetype("segoeuib.ttf", 16)
+    movie = Recording(directory, "01")
     pointer = None
 
     def point(locator):
         nonlocal pointer
         box = locator.bounding_box()
         pointer = (round(box["x"] + box["width"] * .65), round(box["y"] + box["height"] / 2))
+        movie.pointer = pointer
         page.mouse.move(*pointer)
 
     def launch(url):
-        tab = browser.new_page(viewport={"width": 1280, "height": 648})
+        nonlocal pointer
+        pointer = None
+        movie.pointer = (1020, 530)
+        tab = browser.new_page(viewport={"width": 1280, "height": 666})
         tab.on("pageerror", lambda error: errors.append(str(error)))
         tab.goto(url)
         tab.set_default_timeout(5000)
+        movie.page = tab
         return tab
 
     def capture(ms=100):
-        page.wait_for_timeout(70)
-        frame = Image.new("RGB", (1280, 720), "#0b1b34")
-        with Image.open(io.BytesIO(page.screenshot())) as image:
-            frame.paste(image, (0, 0))
-        draw = ImageDraw.Draw(frame, "RGBA")
-        if pointer:
-            x, y = pointer
-            draw.ellipse((x-16,y-16,x+16,y+16), fill=(255,177,36,65), outline="#ffac24", width=2)
-            draw.polygon([(x,y),(x+3,y+23),(x+9,y+17),(x+16,y+26),(x+21,y+22),
-                          (x+14,y+14),(x+22,y+12)], fill="#0b1b34", outline="white", width=2)
-        draw.text((44,683), "A01   /   WORKSPACE", fill="#70e2da", font=small, anchor="lm")
-        draw.line((233,670,233,698), fill="#405370", width=2)
-        draw.text((262,682), caption, fill="white", font=font, anchor="lm")
-        frames.append(frame.quantize(192))
-        durations.append(ms)
+        movie.hold(caption, ms)
 
     def check(total, version, order):
         expect(page.locator("#total")).to_have_text(total)
@@ -97,6 +87,7 @@ def record(browser, directory):
         capture(400)
         for step in range(1, 8):
             pointer = (round(first["x"]+40+(second["x"]-first["x"])*step/7), round(first["y"]+24))
+            movie.pointer = pointer
             page.mouse.move(*pointer)
             capture()
         page.mouse.up()
@@ -167,15 +158,12 @@ def record(browser, directory):
         ).fetchall()
         assert history == [(1,"open",None),(2,"move",1),(3,"edit",2),(4,"undo",1)], history
     db.close()
-    GIF.parent.mkdir(parents=True, exist_ok=True)
-    frames[0].save(GIF, save_all=True, append_images=frames[1:], duration=durations, loop=0)
+    movie.save(GIF)
     with Image.open(GIF) as result:
         assert result.n_frames >= 12 and result.size == (1280, 720)
-        assert 15000 <= sum(durations) <= 24000
         assert GIF.stat().st_size < 5 * 1024 * 1024
         result.seek(result.n_frames - 1)
         result.load()
-        print(result.n_frames, "frames", sum(durations), "ms", GIF.stat().st_size, "bytes")
 
 
 if __name__ == "__main__":
