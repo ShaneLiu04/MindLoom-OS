@@ -24,6 +24,11 @@ node agentic-os/server/index.js --system
 3. 在“网页来源”逐页批准允许的 HTTPS 网页，手动刷新。若刷新失败，历史内容显示为离线旧快照，同时保留上次成功时间。撤销会删除本地快照，不会主动抓取其他页面。
 4. 在“批量导出”选择草稿和格式。先预览并拒绝，目录应不变；再授权目标目录、重新预览并核对清单、批准一次。不会覆盖已有文件。撤权后已有文件保留，后续批次不能写入。操作记录支持 JSONL 下载。此处只控制服务端写入，不接管浏览器下载。
 5. 用 `python scripts/verify-control.py` 运行真实浏览器验收，需安装 Chrome、Playwright 与 Node 依赖。该脚本不录制动图。
+6. 桌面 dock、页头、`Ctrl+K` 与各页输入框使用同一组规范名称（首页、检索资料、工作画布、证据与时间、持续意图、主动发现、创作室、能力中心、核对预算、后台任务、控制中心）。在证据、转写或笔记中选中文字，或在全局面板完成听写/选区/图片描述后，可交接为 `查找资料`、`作为画面线索` 或 `送到工作画布`；工作画布草稿读取即清除，确认保存后才写入笔记。`python scripts/demos/23-unified.py --check` 可在临时工作区复验完整流程。
+7. 全局面板按 `F9` 或点击「边听边做 F9」开启显式双工会话：本地语音活动检测自动切句，说话中只对已授权快照做只读预检并标注「提前核查 · 仍在倾听」，final 更新最近操作；新语音打断上一核查，失焦/`Esc`/超时立即停麦；写入、订阅、导出与导航仍需确认。`python scripts/demos/24-duplex.py --check` 用真实 Electron、本机 Whisper 与合成麦克风复验提前核查、final 与口头纠正。
+8. 能力中心支持 SDK API 2：显式 `permissions: ["snapshot.read"]` 与 `sideEffect: "none"`，CSV/TSV 可按标签分组聚合（`summary` 视图）并按值排序；状态与结果展示提供者 `builtin.declarative`、权限和撤销方式。`node agentic-os/scripts/sdk.mjs validate sdk/examples/quality-groups.autos.json`、`run` 与 `python scripts/demos/25-capabilities.py --check` 可复验声明、分组摘要、固定与撤权级联。
+9. 竞品对标与下一阶段候选（A11 流式语音/本地 TTS/授权局部画面、A14/A22 只读 MCP 连接器、A18–A20 统一事件源、A14/A18/A19 深化）已写入[发展大纲](docs/roadmap.md#comparison-and-next-increments)，作为后续建设顺序与验收边界。
+10. A11 第三增量已实现：双工语音使用常驻流式 ASR worker（SenseVoice-Small int8，缺失回退 Whisper tiny，PCM16 16 kHz + 400 ms 预录，partial 约 0.25 秒节流）；面板「朗读 关/开」可选本地系统 TTS 摘要播报（默认关闭、防回声暂停采集）；「局部画面」/`Ctrl+Shift+G` 提供冻结全屏选区遮罩 + 本地 RapidOCR，并把识别文字交接为查找/画面线索/画布草稿。`python scripts/demos/26-perception.py --check` 可复验，边界见[流式与 OCR 规则](docs/roadmap.md#streaming-voice-region-ocr-and-local-speech)。
 
 ### Linux 验收路径
 
