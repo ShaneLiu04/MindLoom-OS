@@ -23,8 +23,8 @@ npm.cmd --prefix agentic-os run native
 
 ### 操作与恢复
 
-- 左侧系统导航访问首页、检索、画布、证据、意图、发现、创作、能力和控制。`Alt+Left` 返回上一页。演示模式隐藏导航。在窄屏上使用页面导航。
-- `Ctrl+Alt+J` 唤起全局面板，冲突时尝试 `Ctrl+Alt+K`。输入“能力中心”“工作画布”“控制中心”“证据与时间”或“运行能力：检查检索质量”。持续目标、主动发现和待审数量沿用统一服务，不在扩展里重复实现。
+- 左侧系统导航访问首页、检索资料、工作画布、证据与时间、持续意图、主动发现、创作室、能力中心和控制中心。`Alt+Left` 返回上一页。演示模式隐藏导航。在窄屏上使用页面导航。`Ctrl+K` 与各页命令栏使用同一套名称和别名；桌面模式下页头不再重复目的地链接。
+- `Ctrl+Alt+J` 唤起全局面板，冲突时尝试 `Ctrl+Alt+K`。输入规范名称（如“首页”“检索资料”“工作画布”“证据与时间”“控制中心”）或“运行能力：检查检索质量”。持续目标、主动发现和待审数量沿用统一服务，不在扩展里重复实现。
 - 托盘可用时，关闭主窗口隐藏到托盘，后台服务继续运行。托盘菜单可再次显示窗口、唤起面板或退出服务。退出后重开只恢复已保存的页面路径与工作区数据，不恢复 URL 参数、临时选区、未保存表单或麦克风权限。服务意外退出时先清空临时授权，再在原端口尝试重启；一分钟内最多重启两次，持续失败会退出。
 - 文稿只在用户保存后持久化。桌面服务停止期间没有后台计算。会话目录按本机系统用户隔离，不包含在线账号、云同步或新的身份认证系统。
 
@@ -34,11 +34,19 @@ npm.cmd --prefix agentic-os run native
 
 按住说话最长 15 秒。原生模式周期性转写录音前缀，不足两秒的短句通常只有终稿。松键、替换或撤销会取消旧预览，预览不写入意图栏，不触发执行。独立面板使用 `--interim` 开启相同行为。该实现不是逐 token 流式解码、常驻监听或实时桌面视频理解。图文核对使用本地 Chinese CLIP，余弦分数不是概率，场景候选来自固定词表。
 
+听写、临时选区和图片描述核对后，面板与系统页共用一组已核对文字操作：`查找资料` 打开检索并作为查询，`作为画面线索` 打开主动发现确认框并预填描述，`送到工作画布` 打开未保存的本地笔记草稿；目标语句还可直接进入持续意图。页面内选中证据、转写或笔记时出现同样的操作条；工作画布草稿只保存在当前同源会话的 `sessionStorage`，读取即清除、最长 2 分钟，地址不携带正文。交接不读取剪贴板、不自动采集窗口内容，也不授予新权限或自动开始订阅。
+
+在原生面板点击「边听边做 F9」或按 `F9` 可显式开启双工语音会话：按钮高亮，状态区显示倾听与提前核查进度。再按 `F9`、改为键盘输入、失焦、`Esc`、单句 15 秒或会话 60 秒都会停止收音；默认不常驻监听。本地音量活动检测自动切句，说话中 partial 只可在已授权单文件/选区快照上执行只读预检（打开、查找、预算、指标/正文对比），标注「提前核查 · 仍在倾听」，不修改最近操作上下文、不清除授权、不写文件、不订阅、不导出、不导航。新语音会中止上一只读操作并忽略迟到结果；final 更新最近操作，可用「改成三千六百」/`make that 3600` 等纠正。非只读本地指令与无授权内容只填入意图栏并显示已核对文字交接条，写入、订阅、导出和导航仍需显式确认。
+
+双工语音现在默认使用常驻本地流式 ASR worker：`agentic-os/build/media/sensevoice` 存在时加载 SenseVoice-Small int8（否则回退 faster-whisper tiny），模型跨会话保持温热；渲染层从 Web Audio 采集 16 kHz PCM16 分块并保留 400 ms 预录音，partial 约 0.25 秒节流。面板「朗读 关/开」可选开启系统本地语音合成摘要播报（默认关闭；播报时暂停采集防回声，`Esc`/失焦/重置停止）。「局部画面」或 `Ctrl+Shift+G` 通过 Electron `desktopCapturer` 显示冻结全屏选区遮罩，仅裁剪一次显式选区并调用本地 RapidOCR 返回带置信度文字行；OCR 结果只读展示像素范围与行数，可交接为查找资料/画面线索/工作画布草稿，`Esc`/撤权清除，不持续录屏。没有 SenseVoice、OCR 或系统语音引擎时对应能力自动降级/隐藏；不包含常驻唤醒词、连续屏幕历史、云端实时音频或耳机模式语音打断。
+
 ## A22 · 第三方能力
 
 在「能力中心」试用示例包，核对声明后安装。再选择 `回归测试.csv`，核对摘要并授权，运行能力，确认后加入工作画布。独立作者可通过文件选择器导入 JSON 包，无须改动核心代码。安装和读取是两个不同动作；服务端负责校验、计算和发布。用户撤权、卸载或资料变化后，旧引用不可用。独立示例和命令行验证见 [SDK 指南](../sdk/README.md)。
 
-当前能力包只提供受限数据处理与标准视图，不允许执行第三方代码、安装系统驱动、加载自定义模型权重或联网。用户自行生成的笔记、截图和导出副本不随撤权追回。
+SDK API 2 要求显式声明 `permissions: ["snapshot.read"]` 与 `sideEffect: "none"`，并新增 CSV/TSV 分组摘要（`group.by` + `count/sum/avg/min/max`、`view: "summary"`）与 `order` 排序。能力中心会在安装和授权前展示输入规则、权限、无副作用、提供者 `builtin.declarative` 与撤销方式；状态/结果携带同一组元数据。示例 [`sdk/examples/quality-groups.autos.json`](../sdk/examples/quality-groups.autos.json) 可导入、授权一份 CSV、运行 `汇总低命中率项目`、固定到画布并撤权验证卡片失效。`python scripts/demos/25-capabilities.py --check` 已覆盖该流程。
+
+当前能力包只提供受限数据处理与标准视图，不允许执行第三方代码、安装系统驱动、加载自定义模型权重或联网。用户自行生成的笔记、截图和导出副本不随撤权追回。API 2 仍属于声明式能力，不包含第三方运行时代码隔离、在线签名或生产账户体系。后续只读 MCP/Skill 连接器、流式语音与局部画面等候选见[对标与下一步增量](roadmap.md#comparison-and-next-increments)。
 
 ## Linux X11
 
@@ -60,11 +68,18 @@ python -B -u distribution/graphics/slots.py
 ## 验收入口
 
 ```powershell
+python -X utf8 scripts/check-panel-handoff.py
+python -X utf8 scripts/demos/24-duplex.py --check
+python -X utf8 scripts/demos/26-perception.py --check
+python -X utf8 scripts/demos/23-unified.py --check
 python -X utf8 scripts/demos/21-22-native.py --check
 python -X utf8 scripts/check-extensions.py
+python -X utf8 scripts/demos/25-capabilities.py --check
 python -X utf8 scripts/demos/21-visual.py
 node agentic-os/node_modules/electron/cli.js scripts/check-voice-electron.mjs --interim --zh
 node agentic-os/node_modules/electron/cli.js scripts/check-voice-electron.mjs --interim --image
+node agentic-os/node_modules/electron/cli.js scripts/check-duplex-electron.mjs
+node agentic-os/node_modules/electron/cli.js scripts/check-perception-electron.mjs
 node --test linux-session/session.test.mjs
 ```
 
