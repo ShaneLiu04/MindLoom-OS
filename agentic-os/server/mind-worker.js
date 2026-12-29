@@ -65,7 +65,11 @@ async function handle({id, op, user, names = [], most = 1}) {
     }
     if (op === 'usage') return process.send({id, text: String(process.memoryUsage().rss)});
     if (op === 'warm') {
-      return process.send({id, text: '', read: await stand(plan, model, SYSTEM, saved), wrote: 0});
+      const read = await stand(plan, model, SYSTEM, saved);
+      // Restoring the instructions touches none of the weights. Without one real step, the first sentence
+      // a person says would pay for reading the whole model from disk.
+      await run(plan, tokens(model, SYSTEM, '用户: 你好'), {most: 1});
+      return process.send({id, text: '', read, wrote: 0});
     }
     const key = `${most}\n${names.join('\n')}`;
     if (known !== key) { rules = new LlamaGrammar(llama, {grammar: grammar(names, most)}); known = key; }

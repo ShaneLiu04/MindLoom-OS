@@ -141,7 +141,7 @@ export class Talk {
       this.dialogue.search.warm();
       this.#warmth = setInterval(() => this.dialogue.search.warm(), 20_000).unref();
       this.#current(session.id);
-      void this.mind?.warm();
+      void this.mind?.warm().then(() => this.dialogue.ready()); // the empty screen is read before the first word
       return {id: session.id, engine, speak: this.speaker.available};
     }
     if (action === 'preview') return {text: (this.#current(id), await this.asr.preview(id))};

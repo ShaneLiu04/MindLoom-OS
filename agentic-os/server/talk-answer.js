@@ -103,6 +103,7 @@ export class Dialogue {
   #past = [];
   #asked = null;
   #stopped = null;
+  #filed = Promise.resolve();
   #deck = null; // the last report, still there after looking at something else
   constructor({mind = null, memory = null, apps = null, ask, peek, projects, search = null, board = async () => ({cards: []}), goals = () => ({goals: []}), sources = () => [], clock = Date.now, valid = () => true, settled = async () => {}}) { Object.assign(this, {mind, memory, apps, ask, peek, projects, search, board, goals, sources, clock, valid, settled}); }
 
@@ -290,7 +291,11 @@ export class Dialogue {
     return step?.scene ? {say: step.say, surface: compose(step.scene, this.search)} : null;
   }
 
+  // The query is recorded behind the reply, not in front of it. The next sentence waits until it is done.
+  #file(query) { this.#filed = Promise.resolve(this.ask(query)).catch(() => {}); }
+  ready() { this.mind?.listen?.(this.view()); }
   async answer(text, point, extra = {}) {
+    await this.#filed;
     const had = this.#scene?.report;
     await this.#expire(true);
     const safe = this.#command(text);
@@ -334,7 +339,7 @@ export class Dialogue {
     const step = await this.#next(text, target);
     if (step && !step.scene) return {say: step.say};
     if (step) {
-      if (step.persist) await this.ask(step.persist);
+      if (step.persist) this.#file(step.persist);
       this.#scene = step.scene;
       this.#focus = this.#find(step.say.find(s => s.ref)?.ref);
       return {say: step.say, surface: compose(step.scene, this.search)};
@@ -416,7 +421,8 @@ export class Dialogue {
       case 'watch': return this.#draft(`${op.when}${op.limit}就提醒我`, target);
       case 'revoke': return this.#revoke(`收回${op.source.replace(/[\s\p{P}]|(?:那个|这个|那份|这份)?(?:表格?|文件|资料|文档)$/gu, '')}的授权`) || {say: [say('要收回哪份资料？请说出名字。')]};
       case 'source': return go('依据');
-      case 'board': return this.#look('看看画布');
+      // "Is there anything for me" and "show me what I kept" sit close together for a small model.
+      case 'board': return this.#look(/要我|等我|需要我|待办|处理/.test(text) ? '有什么要我看的' : '看看画布');
       case 'inbox': return this.#look('有什么要我看的');
       case 'resume': return this.#resume();
       case 'export': return scene?.report ? {say: [say('文件准备好了。导出要你亲手按一下，按回车就行。')], file: true} : {say: [say('现在没有可以导出的汇报。')]};
@@ -465,7 +471,7 @@ export class Dialogue {
     const pages = outline(kinds, Math.min(8, Math.max(1, count)), held, media);
     if (media && film) pages.find(p => p.kind === 'media').title = film.slice(0, 16);
     if (now) this.#past.push(now);
-    await this.ask(`分析${name}项目进展`);
+    this.#file(`分析${name}项目进展`);
     this.#scene = {held: [], report: {title: `${name} · 项目汇报`, project: name, held: {[name]: held}, pages, at: 0}};
     this.#focus = null;
     const drawn = draw(this.#scene.report);

@@ -3,6 +3,7 @@
 Everything is real except the voice: a Windows text box, the global shortcut, UI Automation reading the
 selection, and a program opened from the Start menu. Only the area under the demo's own window is recorded.
 """
+import base64
 import ctypes
 import json
 import os
@@ -16,14 +17,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 
 from PIL import ImageGrab
-from voice import CHECK, ROOT, STAGE, Film, project
+from voice import CHECK, ROOT, STAGE, TAKE, VOICES, Film, project
 
 LINES = {
     "check": ("帮我核对一下选中的这句", "Check the sentence I selected."),
     "why": ("九月怎么掉下去了", "How come September went down?"),
     "open": ("打开计算器", "Open the calculator."),
 }
-WIDE, HIGH = 1280, 666
+SCALE = 1.5 if TAKE else 1
+WIDE, HIGH = (1920, 1080) if TAKE else (1280, 666)
 PICK = "星舟首条命中率已经达到 92%。"
 TEXT = f"星舟项目周报（草稿）\n\n一、进展\n端侧版本已在 12 月 10 日交付。\n{PICK}\n\n二、下周计划\n补充长文档样本，复核召回效果。"
 user = ctypes.WinDLL("user32", use_last_error=True)
@@ -40,7 +42,7 @@ class Pill:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("AGENTICOS_", "OPENAI_", "AUTOS_"))} | {
             "AUTOS_DESKTOP_HOME": str(home), "AUTOS_HOTKEY": "Ctrl+Alt+Shift+F9", "AGENTICOS_WORKSPACE": str(workspace), "AGENTICOS_DATA": str(home / "state"), "CAPSULE_PORT": str(port)}
         electron = ROOT / "agentic-os/node_modules/electron/dist/electron.exe"
-        self.process = subprocess.Popen([electron, str(ROOT / "scripts/demos/capsule-main.mjs")], cwd=ROOT, env=env, stdout=subprocess.DEVNULL)
+        self.process = subprocess.Popen([electron, *([f"--force-device-scale-factor={SCALE}"] if TAKE else []), str(ROOT / "scripts/demos/capsule-main.mjs")], cwd=ROOT, env=env, stdout=subprocess.DEVNULL)
         for _ in range(150):
             try:
                 self.line = socket.create_connection(("127.0.0.1", port), 2).makefile("rw", encoding="utf8", newline="\n")
@@ -129,7 +131,7 @@ def scene(pill, window, note, record, corner, opened):
         opened.update(windows(names) - before)
         time.sleep(.04)
     assert opened, "the calculator did not open"
-    user.SetWindowPos(wintypes.HWND(next(iter(opened))), None, corner[0] + 400, corner[1] + 190, 0, 0, 0x0041)
+    user.SetWindowPos(wintypes.HWND(next(iter(opened))), None, corner[0] + round(400 * SCALE), corner[1] + round(190 * SCALE), 0, 0, 0x0041)
     user.RedrawWindow(wintypes.HWND(next(iter(opened))), None, None, 0x185)
     note("A simple request is simply done.", "简单的事，直接办。")
     quiet(1.4)
@@ -160,9 +162,13 @@ def main():
                 raise AssertionError("the model did not load")
             pill.js(STAGE + "; 1")
             for key, (text, _) in LINES.items():
-                pill.js(f"stage.load({json.dumps(key)}, {json.dumps(text)}).then(() => 1)")
+                spoken = VOICES / f"{text}.wav"
+                if TAKE and spoken.exists():
+                    pill.js(f"sessionStorage.setItem('voice:{key}', '{base64.b64encode(spoken.read_bytes()).decode()}'); 1")
+                else:
+                    pill.js(f"stage.load({json.dumps(key)}, {json.dumps(text)}).then(() => 1)")
             pill.js("stage.decode().then(() => 1)")
-            editor = subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "scripts/demos/editor.ps1"), str(x - 10), str(y), str(WIDE + 20), str(HIGH + 14)],
+            editor = subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "scripts/demos/editor.ps1"), str(x - 10), str(y), str(WIDE + 20), str(HIGH + 14), str(SCALE)],
                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf8")
             editor.stdin.write(json.dumps({"title": "周报草稿 - 示例编辑器", "text": TEXT, "pick": PICK}) + "\n")
             editor.stdin.flush()
@@ -192,6 +198,7 @@ def main():
             if film:
                 stop.set()
                 camera.join()
+                steps = pill.js("({steps: stage.steps, marks: stage.marks()})")
                 audio = pill.js("stage.finish()")
             print("PASS: 35-anywhere, no mouse, the other program kept the focus")
         except Exception:
@@ -209,7 +216,7 @@ def main():
             except subprocess.TimeoutExpired:
                 pill.process.kill()
         if film:
-            film.save(audio, folder)
+            film.take(audio, steps) if TAKE else film.save(audio, folder)
 
 
 if __name__ == "__main__":

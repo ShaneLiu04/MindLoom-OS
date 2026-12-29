@@ -22,6 +22,9 @@ $d=$p.Presentations.Open('{file}',-1,0,0); $d.Export('{out}','PNG',1280,720); $d
 
 def in_powerpoint(file):
     """What PowerPoint itself makes of the file, or None where it is not installed."""
+    if "POWERPNT" in subprocess.run(["tasklist"], capture_output=True, text=True, errors="replace").stdout:
+        print("PowerPoint is already open and is left alone")  # COM would share, and then close, that window
+        return None
     file = file.resolve()
     out = file.parent / "slides"
     run = subprocess.run(["powershell", "-NoProfile", "-Command", OPEN.format(file=file, out=out)], capture_output=True, timeout=90)

@@ -20,6 +20,8 @@ from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECK = "--check" in sys.argv
+TAKE = "--take" in sys.argv  # keep full-size frames, separate voices and step times for scripts/demos/video.py
+VOICES = ROOT / "build/takes/voices"
 SERVER = """
 import {createAppServer} from './agentic-os/server/index.js';
 const [media,back,mind]=process.argv.slice(3).map(Number);
@@ -81,6 +83,7 @@ STAGE = """
     source.connect(mic);
     source.start();
     stage.at = performance.now();
+    stage.steps.push({action: 'speak', began: Date.now(), ended: Date.now() + source.buffer.duration / rate * 1000, text: name});
     return source.buffer.duration / rate;
   };
   stage.record = () => {
@@ -101,9 +104,55 @@ STAGE = """
     }
     return out;
   };
+  // When each request to the conversation service began and ended, on the wall clock.
+  stage.steps = [];
+  const send = window.fetch;
+  window.fetch = async (url, options) => {
+    const began = Date.now(), res = await send(url, options);
+    let action = '';
+    try { action = JSON.parse(options?.body).action; } catch { /* audio */ }
+    if (String(url).startsWith('/api/talk') && action) {
+      const step = {action, began, ended: Date.now()};
+      stage.steps.push(step);
+      if (['answer', 'preview', 'finish'].includes(action)) void res.clone().json().then(j => { step.text = j.text; step.understood = j.answer?.understood; }).catch(() => {});
+    }
+    return res;
+  };
+  stage.marks = () => performance.getEntriesByType('mark').filter(m => m.name.startsWith('talk:')).map(m => ({mark: m.name.slice(5), at: performance.timeOrigin + m.startTime}));
   stage.since = name => { const m = performance.getEntriesByName(name).filter(e => e.startTime > stage.at)[0]; return m && Math.round(m.startTime - stage.at); };
 })();
 """
+
+if TAKE:
+    STAGE = STAGE.replace("rate = .9", "rate = 1")  # these voices are already at speaking pace
+
+
+def lane(source, rate):
+    """One speaker on the clock. The recorder writes nothing while a stream is silent, so every piece goes to its
+    own timestamp; joining the pieces end to end would pull later sentences forward."""
+    import av
+    import numpy as np
+    out = np.zeros(0, "float32")
+    with av.open(source) as box:
+        turn = av.AudioResampler("fltp", "mono", rate)
+        for packet in box.decode(audio=0):
+            at = round(float(packet.pts * packet.time_base) * rate)
+            for part in turn.resample(packet):
+                wave = part.to_ndarray()[0]
+                if at + len(wave) > len(out):
+                    out = np.pad(out, (0, at + len(wave) - len(out) + rate * 5))
+                out[at:at + len(wave)] = wave
+                at += len(wave)
+    return out
+
+
+def in_step(captions, begin, wave, rate):
+    """Whenever the picture says the person is speaking, the person must be audible."""
+    import numpy as np
+    for at, who, text in captions:
+        if who == "you":
+            heard = wave[round((at - begin) * rate):round((at - begin + 1.6) * rate)]
+            assert len(heard) and np.sqrt((heard ** 2).mean()) > .01, f"no voice under {text['zh']}"
 
 
 class Film:
@@ -134,6 +183,19 @@ class Film:
         """End on a still that is not the browser: the exported file, as another program shows it."""
         self.still = (self.frames[-1][0] + .05, picture, seconds)
 
+    def take(self, audio, steps):
+        """The raw material: every frame, one track per speaker, and when each internal step began and ended."""
+        out = ROOT / "build/takes" / self.out.name
+        shutil.rmtree(out, ignore_errors=True)
+        out.mkdir(parents=True)
+        for n, (_, where) in enumerate(self.frames):
+            (out / f"{n:05d}.jpg").write_bytes(self.picture(where))
+        for name, track in audio.items():
+            (out / f"{name}.webm").write_bytes(base64.b64decode(track["data"]))
+        (out / "take.json").write_text(json.dumps({"frames": [t for t, _ in self.frames], "captions": self.captions, "steps": steps,
+            "audio": {name: track["start"] for name, track in audio.items()}}, ensure_ascii=False), encoding="utf8")
+        print("take", out.name, len(self.frames), "frames", f"{self.frames[-1][0] - self.captions[0][0]:.1f}s")
+
     def save(self, audio, folder):
         import av
         import numpy as np
@@ -144,14 +206,10 @@ class Film:
         begin, end = self.captions[0][0], self.frames[-1][0]
         total, lanes = int((end - begin) * rate), {}
         for name, track in audio.items():
-            chunks = []
-            with av.open(io.BytesIO(base64.b64decode(track["data"]))) as box:
-                resampler = av.AudioResampler("fltp", "mono", rate)
-                for packet in box.decode(audio=0):
-                    chunks += [part.to_ndarray()[0] for part in resampler.resample(packet)]
             lead = max(0, int((track["start"] - begin) * rate))
-            wave = np.concatenate([np.zeros(lead, "float32"), *chunks])[:total]
+            wave = np.concatenate([np.zeros(lead, "float32"), lane(io.BytesIO(base64.b64decode(track["data"])), rate)])[:total]
             lanes[name] = np.pad(wave, (0, total - len(wave)))
+        in_step(self.captions, begin, lanes["you"], rate)
         step = rate // fps
         level = {n: np.sqrt(np.add.reduceat(w ** 2, np.arange(0, total - step, step)) / step) for n, w in lanes.items()}
         mix = np.stack([lanes["you"] * .95 + lanes["autos"] * .8] * 2).clip(-1, 1).astype("float32")
@@ -344,11 +402,11 @@ def perform(name, lines, sources, scene, before=None, media=0, theme="light", mi
             if shut:
                 shut(source)
         server = start()
-        chrome = pw.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
+        chrome = pw.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required", *(["--force-device-scale-factor=2"] if TAKE else [])])
         page, errors = None, []
         try:
             url = f"http://127.0.0.1:{int(server.stdout.readline())}"
-            page = chrome.new_context(viewport={"width": 1280, "height": 666}, color_scheme=theme).new_page()
+            page = chrome.new_context(viewport={"width": 1280, "height": 720 if TAKE else 666}, color_scheme=theme, device_scale_factor=2 if TAKE else 1).new_page()
             page.set_default_timeout(30000)
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.add_init_script(STAGE)
@@ -358,7 +416,11 @@ def perform(name, lines, sources, scene, before=None, media=0, theme="light", mi
                 before(talk, source)
                 page.goto(url)
             for key, (text, _) in lines.items():
-                page.evaluate("([n,t]) => stage.load(n,t)", [key, text])
+                spoken = VOICES / f"{text}.wav"
+                if TAKE and spoken.exists():
+                    page.evaluate("([n,b]) => sessionStorage.setItem('voice:' + n, b)", [key, base64.b64encode(spoken.read_bytes()).decode()])
+                else:
+                    page.evaluate("([n,t]) => stage.load(n,t)", [key, text])
             if mind:  # a film should not begin while the model is still being read from disk
                 page.evaluate("fetch('/api/talk', {method: 'POST', headers: {'content-type': 'application/json', 'x-matrix-csrf': document.cookie.match(/autos_system_csrf=([^;]+)/)[1]}, body: JSON.stringify({action: 'state'})})")
                 for _ in range(200):
@@ -376,6 +438,7 @@ def perform(name, lines, sources, scene, before=None, media=0, theme="light", mi
             assert {p: p.read_bytes() for p in files} == files, "a source file changed"
             if talk.film:
                 talk.film.cdp.send("Page.stopScreencast")
+                steps = page.evaluate("({steps: stage.steps, marks: stage.marks()})")
                 audio = page.evaluate("stage.finish()")
             page.set_viewport_size({"width": 390, "height": 844})
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), "horizontal overflow at 390px"
@@ -397,7 +460,7 @@ def perform(name, lines, sources, scene, before=None, media=0, theme="light", mi
             chrome.close()
             stop(server)
         if talk.film:  # the browser and the models have given their memory back by now
-            talk.film.save(audio, folder)
+            talk.film.take(audio, steps) if TAKE else talk.film.save(audio, folder)
 
 
 def project(target):

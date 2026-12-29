@@ -89,19 +89,19 @@ def architecture(zh):
     d=Diagram(zh,"01",("MindLoom OS  /  Runtime architecture","灵犀 OS  /  系统运行架构"),
               ("From an instruction to a reviewable change, with the source still intact.",
                "从用户意图到可审阅的变更，原始资料保持不变。"),804)
-    d.card(32,119,336,90,("Intent bar + Talk","意图入口与对话"),[("Text · Hotkey · Full-duplex voice¹","文字 · 快捷键 · 全双工语音¹")])
+    d.card(32,119,336,90,("Intent bar + Talk","意图入口与对话"),[("Text · Selection · Full-duplex voice¹","文字 · 选区 · 全双工语音¹")])
     d.card(832,119,336,90,("Dynamic surface","动态内容空间"),[("Talk · Canvas · Board · Studio","对话 · 检索 · 画布 · 创作室")])
     d.edge("M200 209 V252")
     d.edge("M1000 252 V209")
     d.edge("M832 164 H600 V252")
     d.text(600,148,("Interrupt · Correct · Review","插话 · 纠正 · 审阅"),19,muted,600)
     d.card(32,254,336,162,("Intent Runtime","意图运行时"),[
-        ("Resolve scope and follow-ups","解析范围与上下文"),
-        ("Rules → routing → planning","规则 → 分流 → 规划"),
+        ("Model reads what you mean","模型理解意图与上下文"),
+        ("Every operation is checked","系统检查每一项操作"),
         ("Supersede stale requests","新指令取代过期请求")],blue)
     d.card(432,254,336,162,("Agent Runtime","执行运行时"),[
-        ("Select tools and plan steps","能力选择与任务编排"),
-        ("Pause for approval","等待用户确认"),
+        ("Choose a capability and run it","选择能力并执行"),
+        ("Read back, then wait for yes","完整念出，等待确认"),
         ("Track jobs and outcomes","跟踪任务与交付结果")],blue)
     d.card(832,254,336,162,("Surface Runtime","界面运行时"),[
         ("Bind data to components","数据绑定与组件装配"),
@@ -117,10 +117,10 @@ def architecture(zh):
         ("Index · extract · verify source versions","索引 · 解析 · 核验来源版本"),
         ("Files · images · speech · timed clips","文件 · 图片 · 语音 · 时间片段")])
     d.card(550,482,284,142,("Local inference","本地推理"),[
-        ("SenseVoice · CLIP · Qwen","语音 · 图文检索 · 写作"),
-        ("Optional CPU workers","可选 CPU 工作进程")])
+        ("Speech · Intent · CLIP · Writing","语音 · 意图 · 图文 · 写作"),
+        ("On this CPU, or an external API","本机 CPU 或外部接口")])
     d.card(860,482,308,142,("Saved state","持久状态"),[
-        ("Queries · Layouts · Revisions","查询 · 布局 · 修订"),
+        ("Goals · Progress · Decisions","目标 · 进度 · 决定"),
         ("SQLite per workspace","按工作区保存至 SQLite")])
     d.rect(32,654,1136,84,ink,"none")
     d.text(600,688,("Trust & control","信任与控制"),23,"#ffffff",700)

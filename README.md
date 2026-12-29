@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/assets/hero.png" width="100%" alt="MindLoom OS: a spoken conversation with its evidence beside it, in front of a dark work board"></p>
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> ·
-  <a href="#the-experience">Experience</a> · <a href="#what-is-new-here">Technology</a> · <a href="#quick-start">Quick start</a> ·
+  <a href="#why-it-matters">Value</a> · <a href="#the-experience">Experience</a> · <a href="#architecture">Architecture</a> · <a href="#what-is-new-here">Technology</a> · <a href="#quick-start">Quick start</a> ·
   <a href="#build-a-capability">SDK</a> · <a href="#what-to-expect">Limits</a> · <a href="#contributing">Contribute</a>
 </p>
 <p align="center">
@@ -29,6 +29,16 @@
 | The number changes next week and nobody notices | The decision that relied on it comes back for review |
 | Changing anything means finding the right button | It reads the change back. "Confirm" does it, "undo" takes it back |
 | "Allow access" is forever | Say so, and one file is closed along with the results that depend on it |
+
+## Why it matters
+
+Only a small part of a project review needs your judgment. The rest goes into finding reports, copying figures, checking notes and fixing layouts. MindLoom gives that work to the system.
+
+| For | Value |
+| --- | --- |
+| **People who answer for their conclusions** | Less copying and re-checking. Material, progress and evidence stay together, and a changed figure comes back to you |
+| **Developers** | One capability can serve many interfaces. You write the computation; the system supplies permission, interaction and review |
+| **Device and system makers** | Intent, content and interface stay at the system level. Data is processed on the device, and the model can be changed |
 
 ## The experience
 
@@ -141,6 +151,46 @@ All recordings use isolated sample data. The eight voice recordings run in real 
 
 </details>
 
+## Architecture
+
+An operating system has always managed applications, files and windows. MindLoom adds three things on top: **what you mean, what you know, and the interface that forms around the task.**
+
+| Abstraction | Conventional system | MindLoom OS |
+| --- | --- | --- |
+| Entry point | Apps, menus, desktop icons | Intent bar, voice, selected text |
+| Organizing a task | You pick the software and order the steps | The system reads the intent and arranges the capabilities |
+| Data | Files and folders | Originals, indexes, structured facts |
+| Software capability | Tied to its own interface | Discoverable, callable, composable |
+| Presentation | Designed in advance | Assembled for the task |
+| System state | Processes, windows, files | Goals, evidence, decisions, progress |
+
+[![Intent, Content, Agent and Surface runtimes and their feedback paths](docs/assets/runtime.svg)](docs/assets/runtime.svg)
+
+Models and agents can be replaced. Your material, permissions and progress stay with the system. Each runtime has one job:
+
+<table>
+<tr>
+<td width="50%"><img src="docs/demos/runtime-intent.gif" alt="Compare, says the person, and the system asks which two"><br><strong>Intent: work out what you want.</strong> A model turns the sentence into one operation and the system checks it. If it is ambiguous, it asks. A new request replaces the old one.</td>
+<td width="50%"><img src="docs/demos/runtime-content.gif" alt="A shot is found from its description and the recording answers"><br><strong>Content: understand it beforehand.</strong> Documents, tables, photos and film are indexed while the computer is idle. A question recalls, then checks the original.</td>
+</tr>
+<tr>
+<td><img src="docs/demos/runtime-agent.gif" alt="A review is read back and written only after the spoken confirmation"><br><strong>Agent: act within limits.</strong> A change is read back in full and waits for your yes. A stale result cannot replace a newer request, and old approvals expire.</td>
+<td><img src="docs/demos/runtime-surface.gif" alt="Page two becomes a table and the other pages stay as they were"><br><strong>Surface: let the task shape the interface.</strong> Charts, tables and film are assembled from trusted components. Change one part and the rest stays put.</td>
+</tr>
+</table>
+
+**No model writes interface code**, and facts spoken in Talk are assembled from your rows rather than generated. The model may only reword a line you ask it to, within the limits described below.
+
+### Understanding moves to idle time
+
+[![Content ingestion, retrieval, evidence checks and cache lifetime](docs/assets/content.svg)](docs/assets/content.svg)
+
+Opening a file for the first time when you ask about it is too late. MindLoom processes changes while the computer is idle, so a question only has to recall and check. In a [five-source check](scripts/measure-cache.mjs), editing one CSV re-parsed one file and the chart showed the new value. In a [local writer run](docs/writer-cache.md), changing the end of a prompt reused 187 tokens and computed 7.
+
+Indexes, summaries and surfaces inherit the permissions of the file they came from. When it changes or is revoked, they expire with it.
+
+[Conversation design](docs/roadmap.md#full-duplex-conversation) · [Model and system roles](docs/roadmap.md#model-led-conversation) · [Content design](docs/autos-content-design.md) · [Media pipeline](docs/autos-media-design.md)
+
 ## What is new here
 
 Skydive showed how natural a computer feels when it acts while you speak. The next question is why, once the machine understands, the answer should go back into an app someone designed in advance. MindLoom is an open attempt to build both halves together: the understanding, and the interface that forms around it.
@@ -161,18 +211,6 @@ Skydive showed how natural a computer feels when it acts while you speak. The ne
 **How well does it understand?** On 30 everyday sentences written after its instructions were fixed, the local Qwen3 4B chose the right operation for 28. On the 53 used while writing them, it was right for 51. The median was 1.8 seconds per sentence. This is a small Chinese test set, and you can [read it](agentic-os/eval/intent-cases.js) and [run it](agentic-os/eval/intent.mjs).
 
 Timings come from single runs on one Windows PC using only the CPU, with a synthetic voice fed in as the microphone.
-
-### Four runtimes, one task
-
-[![Intent, Content, Agent and Surface runtimes and their feedback paths](docs/assets/runtime.svg)](docs/assets/runtime.svg)
-
-Intent resolves what you mean and drops requests you have replaced. Content prepares evidence you authorized. Agent runs bounded work and stops for approval. Surface draws data with a fixed set of trusted components; **no model writes interface code**, and facts spoken in Talk are assembled from your rows rather than generated. The model may only reword a line you ask it to, within the limits above.
-
-[![Content ingestion, retrieval, evidence checks and cache lifetime](docs/assets/content.svg)](docs/assets/content.svg)
-
-Reuse never freezes the answer. In a [five-source check](scripts/measure-cache.mjs), editing one CSV re-parsed one file and the chart showed the new value. In a [local writer run](docs/writer-cache.md), changing the end of a prompt reused 187 tokens and computed 7.
-
-[Conversation design](docs/roadmap.md#full-duplex-conversation) · [Content design](docs/autos-content-design.md) · [Media pipeline](docs/autos-media-design.md)
 
 ### Beside other open projects
 
@@ -273,7 +311,7 @@ MindLoom OS is a working prototype that runs above Windows. It is not a kernel, 
 
 - Real microphones, room echo, accents, noise and several speakers. Use headphones if your speakers are loud.
 - Camera footage. The sample films are original illustrations with synthetic narration. [Fixtures](docs/media-fixtures.md)
-- Speed on a CPU. The screen responds while you speak, but a spoken reply starts about 3.5 seconds after a question. A faster external model shortens this.
+- Speed on a CPU. The screen responds while you speak, but a spoken reply usually starts one to two seconds after you stop. Long requests and rewording can take four to seven. A faster external model shortens this.
 - Open-ended questions. Talk handles reports, project reviews, metrics, milestones, sources and media; other requests become a search. The model can misread a sentence, which is why it shows what it understood.
 - External services and MiniCPM-o. Both adapters were tested against stand-in servers, not against a vendor.
 - Selected text in every program. Windows text boxes work; programs that hide their selection from accessibility tools do not.

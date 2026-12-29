@@ -11,7 +11,7 @@
 <text x="108" y="85" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="start" data-limit="1130">从用户意图到可审阅的变更，原始资料保持不变。</text>
 <rect x="32" y="119" width="336" height="90" rx="15" fill="#fff" stroke="#d6d6db" stroke-width="1.6"/>
 <text x="200.0" y="157.0" font-size="23" fill="#1d1d1f" font-weight="700" text-anchor="middle" data-limit="316">意图入口与对话</text>
-<text x="200.0" y="189.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="318">文字 · 快捷键 · 全双工语音¹</text>
+<text x="200.0" y="189.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="318">文字 · 选区 · 全双工语音¹</text>
 <rect x="832" y="119" width="336" height="90" rx="15" fill="#fff" stroke="#d6d6db" stroke-width="1.6"/>
 <text x="1000.0" y="157.0" font-size="23" fill="#1d1d1f" font-weight="700" text-anchor="middle" data-limit="316">动态内容空间</text>
 <text x="1000.0" y="189.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="318">对话 · 检索 · 画布 · 创作室</text>
@@ -21,13 +21,13 @@
 <text x="600" y="148" font-size="19" fill="#5c5c62" font-weight="600" text-anchor="middle" data-limit="1130">插话 · 纠正 · 审阅</text>
 <rect x="32" y="254" width="336" height="162" rx="15" fill="#fff" stroke="#d6d6db" stroke-width="1.6"/>
 <text x="200.0" y="300.0" font-size="23" fill="#0062cc" font-weight="700" text-anchor="middle" data-limit="316">意图运行时</text>
-<text x="200.0" y="332.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="318">解析范围与上下文</text>
-<text x="200.0" y="360.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="318">规则 → 分流 → 规划</text>
+<text x="200.0" y="332.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="318">模型理解意图与上下文</text>
+<text x="200.0" y="360.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="318">系统检查每一项操作</text>
 <text x="200.0" y="388.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="318">新指令取代过期请求</text>
 <rect x="432" y="254" width="336" height="162" rx="15" fill="#fff" stroke="#d6d6db" stroke-width="1.6"/>
 <text x="600.0" y="300.0" font-size="23" fill="#0062cc" font-weight="700" text-anchor="middle" data-limit="316">执行运行时</text>
-<text x="600.0" y="332.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="318">能力选择与任务编排</text>
-<text x="600.0" y="360.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="318">等待用户确认</text>
+<text x="600.0" y="332.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="318">选择能力并执行</text>
+<text x="600.0" y="360.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="318">完整念出，等待确认</text>
 <text x="600.0" y="388.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="318">跟踪任务与交付结果</text>
 <rect x="832" y="254" width="336" height="162" rx="15" fill="#fff" stroke="#d6d6db" stroke-width="1.6"/>
 <text x="1000.0" y="300.0" font-size="23" fill="#0062cc" font-weight="700" text-anchor="middle" data-limit="316">界面运行时</text>
@@ -46,11 +46,11 @@
 <text x="278.0" y="592.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="474">文件 · 图片 · 语音 · 时间片段</text>
 <rect x="550" y="482" width="284" height="142" rx="15" fill="#fff" stroke="#d6d6db" stroke-width="1.6"/>
 <text x="692.0" y="532.0" font-size="23" fill="#1d1d1f" font-weight="700" text-anchor="middle" data-limit="264">本地推理</text>
-<text x="692.0" y="564.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="266">语音 · 图文检索 · 写作</text>
-<text x="692.0" y="592.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="266">可选 CPU 工作进程</text>
+<text x="692.0" y="564.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="266">语音 · 意图 · 图文 · 写作</text>
+<text x="692.0" y="592.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="266">本机 CPU 或外部接口</text>
 <rect x="860" y="482" width="308" height="142" rx="15" fill="#fff" stroke="#d6d6db" stroke-width="1.6"/>
 <text x="1014.0" y="532.0" font-size="23" fill="#1d1d1f" font-weight="700" text-anchor="middle" data-limit="288">持久状态</text>
-<text x="1014.0" y="564.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="290">查询 · 布局 · 修订</text>
+<text x="1014.0" y="564.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="290">目标 · 进度 · 决定</text>
 <text x="1014.0" y="592.0" font-size="19" fill="#5c5c62" font-weight="400" text-anchor="middle" data-limit="290">按工作区保存至 SQLite</text>
 <rect x="32" y="654" width="1136" height="84" rx="14" fill="#1d1d1f" stroke="none" stroke-width="1.6"/>
 <text x="600" y="688" font-size="23" fill="#ffffff" font-weight="700" text-anchor="middle" data-limit="1130">信任与控制</text>
