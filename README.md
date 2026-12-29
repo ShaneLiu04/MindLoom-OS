@@ -17,7 +17,7 @@
 
 ![One spoken sentence becomes a three-page report with a chart, milestones and a film clip. Page two turns into a table, a line is shortened, and the file opens in PowerPoint](docs/demos/32-report.gif)
 
-**[Watch with sound](docs/demos/32-report.mp4).** "Turn Xingzhou's half year into a three-page report, with that forest clip." The pages form while you are still talking, and each correction changes one page. A model on this computer understands every sentence. No mouse and no typing: `F9` starts it, and one press of Enter lets the file out.
+**[Watch with sound](docs/demos/32-report.mp4)**, or start with the two-minute [launch film](docs/promotion/xiaohongshu-mindloom/视频/灵犀OS-发布视频.mp4) (in Chinese). "Turn Xingzhou's half year into a three-page report, with that forest clip." The pages form while you are still talking, and each correction changes one page. A model on this computer understands every sentence. No mouse and no typing: `F9` starts it, and one press of Enter lets the file out.
 
 | Today | With MindLoom |
 | --- | --- |
