@@ -1,5 +1,5 @@
-<p align="center"><a href="docs/film/mindloom.mp4"><img src="docs/film/mindloom.webp" width="100%" alt="The MindLoom OS film: one sentence becomes a three-page report, interruption, fact-checking, picking up yesterday, and the four runtimes"></a></p>
-<p align="center"><strong><a href="docs/film/mindloom.mp4">▶ Watch the full film with sound (88 s)</a></strong><br><sub>Real recordings with waits trimmed. Sample data, synthetic voices speaking Chinese.</sub></p>
+<p align="center"><a href="docs/film/mindloom.zh-CN.mp4"><img src="docs/film/mindloom.zh-CN.webp" width="100%" alt="The MindLoom OS explainer: one sentence becomes a three-page report, the architecture builds up layer by layer, and each of the four runtimes is shown at work"></a></p>
+<p align="center"><strong><a href="docs/film/mindloom.zh-CN.mp4">▶ Watch the full explainer (3 min 34 s, music only, on-screen text in Chinese)</a></strong><br><sub>0:18 The experience · 0:49 Architecture · 1:14 Intent · 1:38 Content · 2:03 Agent · 2:25 Surface · 2:40 More of the desktop · 2:52 One sentence, end to end · 3:08 On-device performance<br>Real recordings with waits trimmed. Sample data; the spoken input was synthetic.</sub></p>
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> ·
   <a href="#why-it-matters">Value</a> · <a href="#the-experience">Experience</a> · <a href="#architecture">Architecture</a> · <a href="#what-is-new-here">Technology</a> · <a href="#quick-start">Quick start</a> ·

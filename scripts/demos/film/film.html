@@ -1,0 +1,415 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- The explainer film. film.py opens this page, calls draw(t) for every frame and photographs it. Nothing here runs on a clock. -->
+<style>
+@font-face{font-family:N;src:url(../../../build/fonts/NotoSansSC.ttf);font-weight:100 900}
+@font-face{font-family:M;src:url(../../../build/fonts/JBMono.ttf);font-weight:100 800}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1920px;height:1080px;overflow:hidden;background:#f4f7fb;font-family:N,sans-serif;color:#12294a}
+#under,#mid,#over{position:absolute;inset:0;overflow:hidden}
+.a{position:absolute}
+.t{position:absolute;white-space:nowrap;line-height:1.25}
+.s{position:absolute;overflow:hidden;display:none;background:#fff}
+.s canvas{display:block;width:100%;height:100%}
+svg text{font-family:N}
+svg .m{font-family:M,N}
+</style>
+<body><div id="under"></div><div id="mid"></div><div id="over"></div>
+<script>
+const $ = i => document.getElementById(i), TAKES = '../../../build/takes/'
+const NAVY = '#12294a', STEEL = '#2d629f', BLUE = '#0a6cff', SKY = '#dce8f7', PALE = '#f2f6fb', HAIR = '#c3d0e2', GREY = '#55657a'
+let A                                        // from film.py: frame times, pointer paths, voices, length
+const B = 240 / 78, S = b => b * B           // the music: 78 beats a minute, four to a bar
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k
+const out = x => 1 - (1 - cl(x)) ** 4, inn = x => cl(x) ** 3, io = x => { x = cl(x); return x < .5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2 }
+const pop = x => { x = cl(x) - 1; return 1 + 2.2 * x ** 3 + 1.2 * x ** 2 }
+const fade = (t, a, b, i = .45, o = .3) => t < a || t > b + o ? 0 : out((t - a) / i) * (1 - cl((t - b) / o))
+
+// ---- type and small parts
+const T = (s, x, y, size, o = 1, more = '', c = NAVY, w = 700) => o < .004 ? '' : `<div class="t" style="left:${x}px;top:${y}px;font-size:${size}px;font-weight:${w};color:${c};opacity:${o.toFixed(3)};${more}">${s}</div>`
+const C = (s, y, size, o = 1, more = '', c = NAVY, w = 700) => T(s, 0, y, size, o, 'width:1920px;text-align:center;' + more, c, w)
+const box = (x, y, w, h, css = '', inside = '') => `<div class="a" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${css}">${inside}</div>`
+const card = 'background:#fff;border:2px solid #c9d7e8;border-radius:16px;box-shadow:0 10px 34px rgba(18,41,74,.09);'
+const wave = (t, h = 34, c = '#fff', n = 7, on = 1) => `<span style="display:inline-flex;align-items:center;gap:${h / 8}px;height:${h}px">${[...Array(n)].map((_, i) => `<i style="width:${h / 8}px;border-radius:9px;background:${c};height:${(h * (.2 + on * .8 * Math.abs(Math.sin(t * 7 + i * 1.7) * Math.sin(t * 3.1 + i)))).toFixed(1)}px"></i>`).join('')}</span>`
+const logo = (x, y, s, sq = '#111113', cross = '#f4f7fb') => `<svg class="a" style="left:${x}px;top:${y}px;overflow:visible" width="${s}" height="${s}" viewBox="0 0 100 100"><defs><clipPath id="q${x | 0}${y | 0}"><rect x="4" y="34" width="60" height="60" rx="19"/></clipPath></defs><rect x="4" y="34" width="60" height="60" rx="19" fill="${sq}"/><circle cx="64" cy="36" r="32" fill="#0a78ff"/><circle cx="64" cy="36" r="32" fill="${cross}" clip-path="url(#q${x | 0}${y | 0})"/></svg>`
+
+// The left column: what this is, said in full.
+function head(t, a, b, tag, title, sub = [], { x = 110, y = 268, size = 70 } = {}) {
+  const e = 1 - cl((t - b) / .28); if (t < a || e <= 0) return ''
+  const row = (s, i, yy, z, c, w) => { const k = out((t - a - .08 - i * .09) / .6); return T(s, x, yy + (1 - k) * 30, z, k * e, 'letter-spacing:-.01em', c, w) }
+  let s = tag ? row(`<i style="display:inline-block;width:34px;height:6px;border-radius:3px;background:${BLUE};vertical-align:middle;margin-right:14px"></i>${tag}`, 0, y - 62, 28, BLUE, 700) : ''
+  title.forEach((l, i) => { s += row(l, i + 1, y + i * size * 1.28, size, NAVY, 900) })
+  sub.forEach((l, i) => { s += row(l, title.length + 1 + i, y + title.length * size * 1.28 + 30 + i * 48, 31, GREY, 500) })
+  return s
+}
+// What the person says. There is no sound of it in the film, so it is written out at speaking pace.
+function said(t, a, b, text, { cx = 1255, y = 868, pace = .11, label = '你说', live = true } = {}) {
+  const k = fade(t, a, b, .35, .22); if (!k) return ''
+  const n = cl(Math.ceil((t - a - .1) / pace), 0, text.length), on = n < text.length ? 1 : .12
+  return box(cx - 700, y + (1 - k) * 18, 1400, 84, `text-align:center;opacity:${k}`, `<span style="display:inline-flex;align-items:center;gap:20px;height:80px;padding:0 38px 0 30px;border-radius:40px;background:${BLUE};box-shadow:0 14px 40px rgba(10,108,255,.32);color:#fff;font-weight:700;font-size:36px;white-space:nowrap">${live ? wave(t, 36, '#fff', 7, on) : ''}<span style="font-size:26px;font-weight:500;opacity:.82">${label}</span><span>${text.slice(0, n)}<span style="opacity:0">${text.slice(n)}</span></span></span>`)
+}
+
+// ---- the product, running
+const pics = new Map(), pool = {}
+function pic(src) {
+  if (!pics.has(src)) {
+    pics.set(src, new Promise((ok, no) => { const i = new Image(); i.onload = () => i.decode().then(() => ok(i)); i.onerror = () => no(Error('missing ' + src)); i.src = src }))
+    if (pics.size > 60) pics.delete(pics.keys().next().value)
+  }
+  return pics.get(src)
+}
+const frameAt = (take, t) => { const F = A.times[take]; let a = 0, b = F.length - 1; while (a < b) { const m = (a + b + 1) >> 1; F[m] <= t ? a = m : b = m - 1 } return `${TAKES}${take}/${String(a).padStart(5, '0')}.jpg` }
+const R = [690, 150, 1130, 657], V = [214, 0, 1066, 620]
+/* One stretch of a recording: `cuts` are [film second, recording from, to, speed]; `view` are [film second, x y w h of the page].
+   Returns where a place on the page is on the film, so that rings and pointers sit exactly. */
+async function show(id, t, a, b, take, cuts, view = [[0, V]], rect = R, { enter = 'fade', radius = 18, tilt = 0, o = 1, shade = true } = {}) {
+  const local = t - a, k = fade(t, a, b, .5, .3) * o
+  const at = (x, y, w = 0, h = 0) => [rect[0] + (x - v[0]) / v[2] * rect[2], rect[1] + (y - v[1]) / v[3] * rect[3], w / v[2] * rect[2], h / v[3] * rect[3]]
+  let v = view[0][1]
+  for (const [s, next] of view.slice(1)) { const m = io((local - s) / .9); v = v.map((x, i) => mix(x, next[i], m)) }
+  if (!k) return { at, k: 0, now: 0 }
+  let n = pool[id]
+  if (!n) { n = pool[id] = document.createElement('div'); n.className = 's'; const c = document.createElement('canvas'); c.width = Math.round(rect[2] * A.density); c.height = Math.round(rect[3] * A.density); n.append(c); n.c = c; $('mid').append(n) }
+  const cut = cuts.filter(c => local >= c[0] - 1e-6).at(-1) || cuts[0], now = Math.min(cut[2], cut[1] + Math.max(0, local - cut[0]) * (cut[3] || 1))
+  const src = take.includes('/') ? take : frameAt(take, now), key = src + v.map(x => x.toFixed(2))
+  if (n.key !== key) { const im = await pic(src), z = im.naturalWidth / 1280, g = n.c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, v[0] * z, v[1] * z, v[2] * z, v[3] * z, 0, 0, n.c.width, n.c.height); n.key = key }
+  const rise = (1 - out(local / .7)) * 36
+  n.style.cssText = `display:block;left:${rect[0]}px;top:${rect[1]}px;width:${rect[2]}px;height:${rect[3]}px;border-radius:${radius}px;opacity:${k};transform:translateY(${rise}px);${shade ? 'box-shadow:0 0 0 2px rgba(120,150,190,.38),0 26px 70px rgba(18,41,74,.17)' : ''}`
+  return { at, k, now, take, rect }
+}
+const ring = (m, r, k, pad = 5) => { if (!m.k || k <= 0) return ''; const [x, y, w, h] = m.at(...r), g = (1 - out(k)) * 26 + pad; return box(x - g, y - g, w + g * 2, h + g * 2, `border:4px solid ${BLUE};border-radius:14px;opacity:${cl(k * 3) * m.k};box-shadow:0 0 0 8px rgba(10,108,255,.13)`) }
+const rect = m => [m.rect[0] - 6, m.rect[1] - 6, m.rect[0] + m.rect[2] - 10, m.rect[1] + m.rect[3] - 14]
+function pointer(m) {
+  const P = A.pointer[m.take]; if (!m.k || !P?.length) return ''
+  let i = 0; while (i < P.length - 1 && P[i + 1][0] <= m.now) i++
+  const p = P[i], q = P[Math.min(i + 1, P.length - 1)], f = q[0] - p[0] < .2 ? cl((m.now - p[0]) / Math.max(.001, q[0] - p[0])) : 0, [x, y] = m.at(mix(p[1], q[1], f), mix(p[2], q[2], f))
+  if (x < rect(m)[0] || x > rect(m)[2] || y < rect(m)[1] || y > rect(m)[3]) return ''
+  const hit = P.filter(e => e[3] && m.now >= e[0] && m.now < e[0] + .4)[0], z = hit ? (m.now - hit[0]) / .4 : 1
+  return `${z < 1 ? box(x - 34 * z, y - 34 * z, 68 * z, 68 * z, `border:4px solid ${BLUE};border-radius:50%;opacity:${1 - z}`) : ''}<svg class="a" style="left:${x - 3}px;top:${y - 2}px;opacity:${m.k};filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))" width="32" height="40" viewBox="0 0 22 29"><path d="M1 1 2 23 8 17 13 27 18 24 13 15H21Z" fill="#111" stroke="#fff" stroke-width="2"/></svg>`
+}
+
+// ---- the architecture, one drawing for the whole film
+const G = {
+  in: [110, 40, 520, 104], out: [1290, 40, 520, 104], intent: [110, 190, 520, 206], agent: [700, 190, 520, 206], surface: [1290, 190, 520, 206],
+  content: [110, 452, 810, 208], kv: [960, 452, 260, 208], view: [1290, 452, 520, 208], data: [110, 706, 810, 76], model: [960, 706, 850, 76], trust: [110, 812, 1700, 60]
+}
+const tx = (x, y, s, size = 22, c = NAVY, w = 500, a = 'middle', cls = '') => `<text x="${x}" y="${y}" font-size="${size}" fill="${c}" font-weight="${w}" text-anchor="${a}" class="${cls}">${s}</text>`
+const rc = (x, y, w, h, f = '#fff', st = HAIR, r = 10, sw = 2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"${st ? ` stroke="${st}" stroke-width="${sw}"` : ''}/>`
+const pt = (d, c = STEEL, w = 3, dash = '', tip = 0) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}${tip & 1 ? ' marker-end="url(#tip)"' : ''}${tip & 2 ? ' marker-start="url(#tip)"' : ''}/>`
+const icon = {
+  chart: (x, y, w = 90, h = 44) => pt('M' + [[0, .95], [.17, .72], [.34, .5], [.5, .58], [.67, .3], [.84, .16], [1, 0]].map(([a, b]) => `${x + a * w} ${y + b * h}`).join('L'), BLUE, 4),
+  table: (x, y, w = 90, h = 44) => rc(x, y, w, h, '#fff', STEEL, 3) + pt(`M${x} ${y + h / 3}h${w}M${x} ${y + h * 2 / 3}h${w}M${x + w / 3} ${y}v${h}M${x + w * 2 / 3} ${y}v${h}`, STEEL, 1.6),
+  film: (x, y, w = 90, h = 44) => rc(x, y, w, h, STEEL, null, 6) + `<path d="M${x + w / 2 - 9} ${y + h / 2 - 12}l22 12-22 12z" fill="#fff"/>`,
+  dots: (x, y) => [[0, 14], [22, 2], [44, 18], [62, 6], [84, 22], [30, 30], [70, 34]].map(([a, b]) => `<circle cx="${x + a}" cy="${y + b}" r="5.5" fill="${STEEL}"/>`).join(''),
+  graph: (x, y) => pt(`M${x} ${y + 26}L${x + 28} ${y + 4}L${x + 60} ${y + 30}L${x + 88} ${y + 6}M${x + 28} ${y + 4}L${x + 88} ${y + 6}`) + [[0, 26], [28, 4], [60, 30], [88, 6]].map(([a, b]) => `<circle cx="${x + a}" cy="${y + b}" r="7" fill="#fff" stroke="${STEEL}" stroke-width="3"/>`).join(''),
+  beads: (x, y) => pt(`M${x} ${y + 16}h88`) + [0, 1, 2, 3].map(i => `<circle cx="${x + i * 29}" cy="${y + 16}" r="7" fill="${i < 3 ? STEEL : BLUE}"/>`).join(''),
+  wave: (x, y, t = 0, c = STEEL) => [10, 22, 34, 18, 38, 26, 14, 30, 20, 10].map((h, i) => { h *= .75 + .25 * Math.sin(t * 6 + i * 1.3); return rc(x + i * 9, y + 20 - h / 2, 5, h, c, null, 2.5) }).join('')
+}
+const KEY = Object.keys(G)
+function runtime(n, zh, en, rows, hot) {
+  const [x, y, w, h] = G[n]
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#fff" filter="url(#lift)"/><path d="M${x} ${y + 14}a14 14 0 0 1 14-14h${w - 28}a14 14 0 0 1 14 14v46h${-w}z" fill="${hot ? BLUE : SKY}"/>${rc(x, y, w, h, 'none', hot ? BLUE : STEEL, 14, hot ? 4 : 2.5)}${tx(x + 24, y + 41, zh, 28, hot ? '#fff' : NAVY, 900, 'start')}${tx(x + w - 24, y + 40, en, 21, hot ? '#dbe9ff' : STEEL, 500, 'end')}${rows}`
+}
+function map(t, { on = {}, hot = '', cam = null, o = 1, flow = 0, ghost = 0 } = {}) {
+  const K = n => on[n] ?? 1, pill = (x, y, w, s) => rc(x, y, w, 36, '#f7f9fc', '#dbe4ef', 8) + tx(x + w / 2, y + 26, s, 21)
+  const P = {
+    in: () => { const [x, y, w, h] = G.in; return rc(x, y, w, h, PALE, hot === 'in' ? BLUE : HAIR, 14, hot === 'in' ? 4 : 2) + tx(x + 20, y + 60, '统一意图入口', 26, NAVY, 900, 'start') + [['语音', 0], ['文字', 1], ['选区', 2]].map(([s, i]) => { const u = x + 206 + i * 102; return rc(u, y + 14, 94, 76, '#fff', STEEL, 10) + (i === 0 ? icon.wave(u + 5, y + 18, t) : i === 1 ? tx(u + 47, y + 51, 'Aa', 28, STEEL, 700) : rc(u + 17, y + 30, 60, 16, BLUE, null, 4)) + tx(u + 47, y + 82, s, 18, GREY) }).join('') },
+    out: () => { const [x, y, w, h] = G.out; return rc(x, y, w, h, PALE, hot === 'out' ? BLUE : HAIR, 14, hot === 'out' ? 4 : 2) + tx(x + 20, y + 60, '动态内容空间', 26, NAVY, 900, 'start') + [icon.chart, icon.table, icon.film].map((f, i) => { const u = x + 206 + i * 102; return rc(u, y + 14, 94, 76, '#fff', STEEL, 10) + f(u + 14, y + 30, 66, 44) }).join('') },
+    intent: () => runtime('intent', '意图运行时', 'Intent Runtime', ['全双工对话与断句', '一句话译成一项操作', '语法约束与合法校验'].map((s, i) => pill(134, 262 + i * 42, 472, s)).join(''), hot === 'intent'),
+    agent: () => runtime('agent', '执行运行时', 'Agent Runtime', ['能力选择与任务编排', '复述、确认、撤销', '过期结果自动作废'].map((s, i) => pill(724, 262 + i * 42, 472, s)).join(''), hot === 'agent'),
+    surface: () => runtime('surface', '界面运行时', 'Surface Runtime', ['界面描述与组件装配', '数据绑定与局部更新', '导出 PPT · Word'].map((s, i) => pill(1314, 262 + i * 42, 472, s)).join(''), hot === 'surface'),
+    content: () => runtime('content', '内容运行时', 'Content Runtime', [['语义索引', '全文与向量', icon.dots], ['结构化事实', '指标、日期、行号', icon.graph], ['语音与镜头', '转写、时间区间', icon.film], ['任务记忆', '目标、决定、进度', icon.beads]].map(([a, b, f], i) => { const x = 130 + i % 2 * 390, y = 522 + (i >> 1) * 66; return rc(x, y, 380, 60, '#f7f9fc', '#dbe4ef', 10) + f(x + 22, y + (i === 2 ? 9 : 13), 80, 42) + tx(x + 134, y + 27, a, 22, NAVY, 700, 'start') + tx(x + 134, y + 50, b, 18, GREY, 500, 'start') }).join(''), hot === 'content'),
+    kv: () => runtime('kv', '推理缓存', 'KV', ['KV', 'KV', 'KV', '新'].map((s, i) => rc(980 + i * 57, 526, 50, 44, i === 3 ? '#fff' : SKY, i === 3 ? BLUE : STEEL, 9) + tx(1005 + i * 57, 555, s, 19, i === 3 ? BLUE : STEEL, 700)).join('') + tx(1090, 608, '指令常驻', 21) + tx(1090, 640, '边听边读', 21), hot === 'kv'),
+    view: () => runtime('view', '界面状态', 'Viewer Cache', ['组件与布局模板', '历史版本与对比', '未完成草稿'].map((s, i) => pill(1314, 524 + i * 43, 472, s)).join(''), hot === 'view'),
+    data: () => { const [x, y, w, h] = G.data; return rc(x, y, w, h, '#eaeff6', hot === 'data' ? BLUE : '#9fb0c6', 14, hot === 'data' ? 4 : 2) + tx(x + 28, y + 48, '原始资料', 26, NAVY, 900, 'start') + tx(x + w - 28, y + 47, '文档 · 表格 · 照片 · 视频 · 网页', 22, GREY, 500, 'end') },
+    model: () => { const [x, y, w, h] = G.model; return rc(x, y, w, h, '#eaeff6', hot === 'model' ? BLUE : '#9fb0c6', 14, hot === 'model' ? 4 : 2) + tx(x + 28, y + 48, '模型与能力', 26, NAVY, 900, 'start') + tx(x + w - 28, y + 47, '本机模型 · 外部接口 · 能力包 · 桌面应用', 22, GREY, 500, 'end') },
+    trust: () => { const [x, y, w, h] = G.trust; return rc(x, y, w, h, hot === 'trust' ? BLUE : NAVY, null, 14) + tx(x + 28, y + 39, '可信治理', 26, '#fff', 900, 'start') + tx(x + w - 28, y + 39, '权限继承 · 出处可查 · 用户确认 · 随时撤销 · 操作审计', 23, '#cfe0f8', 500, 'end') }
+  }
+  const link = [['M370 146V184', 1, 'in', 'intent'], ['M1550 188V150', 1, 'surface', 'out'], ['M632 293H694', 1, 'intent', 'agent'], ['M1222 293H1284', 1, 'agent', 'surface'], ['M370 402V446', 3, 'intent', 'content'], ['M810 402V446', 3, 'agent', 'content'], ['M1090 402V446', 3, 'agent', 'kv'], ['M1550 402V446', 3, 'surface', 'view'], ['M515 666V700', 3, 'content', 'data'], ['M1222 372H1255V700', 1, 'agent', 'model', '9 8'], ['M1288 92H960V184', 1, 'out', 'agent', '9 8']]
+  const g = KEY.map(n => { const k = K(n); return k < .01 ? '' : `<g opacity="${cl(k * 1.4).toFixed(3)}" transform="translate(0 ${((1 - out(k)) * 34).toFixed(1)})">${P[n]()}</g>` }).join('')
+  const l = link.map(([d, tip, a, b, dash]) => { const k = Math.min(K(a), K(b)); return k < .6 ? '' : `<g opacity="${((k - .6) / .4).toFixed(2)}">${pt(d, STEEL, 3, dash, tip)}</g>` }).join('')
+  let dots = ''
+  if (flow) { // the path one sentence takes
+    const way = [[370, 92], [370, 293], [370, 556], [515, 744], [515, 556], [810, 556], [810, 293], [960, 293], [1550, 293], [1550, 92]]
+    const leg = way.slice(1).map((q, i) => Math.hypot(q[0] - way[i][0], q[1] - way[i][1])), all = leg.reduce((a, b) => a + b)
+    for (let j = 0; j < 26; j++) { let d = (flow - j * .006) * all, i = 0; if (d < 0 || flow > 1.12) continue; while (i < leg.length - 1 && d > leg[i]) d -= leg[i++]; const f = cl(d / leg[i]); dots += `<circle cx="${mix(way[i][0], way[i + 1][0], f)}" cy="${mix(way[i][1], way[i + 1][1], f)}" r="${10 - j * .3}" fill="${BLUE}" opacity="${(1 - j / 26) ** 2 * (j ? .55 : 1)}"/>` }
+  }
+  const c = cam || [960, 540, 1]
+  return `<svg class="a" style="left:0;top:0;opacity:${o};transform-origin:0 0;transform:translate(${960 - c[0] * c[2]}px,${540 - c[1] * c[2]}px) scale(${c[2]})" width="1920" height="1080" viewBox="0 0 1920 1080"><defs><filter id="lift" x="-10%" y="-10%" width="120%" height="135%"><feDropShadow dx="0" dy="7" stdDeviation="10" flood-color="#12294a" flood-opacity=".11"/></filter><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.500" markerHeight="5.500" orient="auto-start-reverse"><path d="M1 1 8.500 5 1 9" fill="none" stroke="${STEEL}" stroke-width="1.8"/></marker></defs>${ghost > .01 ? `<g opacity="${ghost}">${KEY.map(n => K(n) > .95 ? '' : rc(...G[n], '#eaf0f8', '#b9c8dc', 14, 2)).join('')}</g>` : ''}${l}${g}${dots}</svg>`
+}
+// Every chapter opens on the whole system and goes into one part of it.
+function dive(t, bar, part, name, line) {
+  const a = S(bar), u = t - a, [x, y, w, h] = G[part], z = io((u - 1.35) / 1.55), s = Math.exp(mix(Math.log(.97), Math.log(Math.min(1920 / w, 1080 / h) * .92), z))
+  const cam = [mix(960, x + w / 2, io(cl((u - 1.35) / 1.3))), mix(500, y + h / 2, io(cl((u - 1.35) / 1.3))), s]
+  const k = fade(t, a + .1, a + 1.45, .4, .35)
+  return map(t, { hot: u > .35 ? part : '', cam, o: cl(u / .35) * (1 - cl((u - 2.76) / .32)) }) + C(`<span style="color:${BLUE}">${name}</span>　${line}`, 925 + (1 - k) * 16, 46, k, '', NAVY, 900)
+}
+
+const CRUMBS = [['意图', 24], ['内容', 32], ['执行', 40], ['界面', 47], ['更多能力', 52]]
+function crumbs(t) {
+  const o = CRUMBS.reduce((m, [, b], i) => Math.max(m, fade(t, S(b + (i < 4 ? .93 : 0)), S(CRUMBS[i + 1]?.[1] ?? 56) - .3, .3, .25)), 0); if (!o) return ''
+  return `<div class="a" style="inset:0;opacity:${o}">${logo(110, 44, 40)}${T('灵犀 OS', 162, 45, 27, 1, '', NAVY, 900)}${CRUMBS.map(([s, b], i) => { const on = t >= S(b) && t < S(CRUMBS[i + 1]?.[1] ?? 56); return T(s + (on ? `<i style="position:absolute;left:0;right:0;bottom:-9px;height:4px;border-radius:2px;background:${BLUE}"></i>` : ''), 1330 + i * 98, 47, 25, 1, '', on ? BLUE : '#93a3b8', on ? 700 : 500) }).join('')}</div>`
+}
+
+// ---- the film
+const scenes = []
+const scene = (a, b, f) => scenes.push([S(a), S(b), f])
+
+// Today: five programs and one person in between.
+scene(0, 4.1, (t, u) => {
+  const W = [['文件管理器', 150, 300, 520, 350], ['Excel · 测试数据', 520, 420, 600, 360], ['Word · 会议纪要', 1010, 290, 540, 340], ['播放器 · 素材', 1330, 520, 450, 300], ['PowerPoint · 汇报', 690, 640, 580, 330]], IN = [.9, 1.75, 2.6, 3.45, 4.3]
+  const gather = io((u - 8.35) / .95), o = 1 - cl((u - 9.05) / .25)
+  let s = '', body = [
+    (w, h) => [0, 1, 2, 3, 4].map(i => box(26, 74 + i * 50, 30, 30, 'background:#a9bbd3;border-radius:6px') + box(74, 82 + i * 50, 330 - i * 38, 12, 'background:#ccd7e6;border-radius:6px')).join(''),
+    (w, h) => [...Array(24)].map((_, i) => box(22 + i % 4 * 140, 68 + (i >> 2) * 46, 134, 40, `background:${i < 4 ? '#c9d8ec' : i === 18 ? '#fff' : '#eef2f8'};border-radius:4px;${i === 18 ? `border:3px solid ${BLUE};` : ''}font:500 20px M;color:${GREY};padding:6px 12px`, i === 18 ? '86.4' : '')).join(''),
+    (w, h) => [400, 440, 380, 430, 260].map((l, i) => box(34, 84 + i * 44, l, 13, `background:${i === 3 ? '#9cc3ff' : '#ccd7e6'};border-radius:6px`)).join(''),
+    (w, h) => box(20, 66, w - 44, h - 92, `background:${STEEL};border-radius:10px`, `<svg width="100%" height="100%" viewBox="0 0 100 60"><path d="M42 18l22 12-22 12z" fill="#fff"/></svg>`),
+    (w, h) => box(24, 70, w - 52, h - 98, 'background:#fff;border:2px dashed #a9bbd3;border-radius:10px') + T('空白页', w / 2 - 44, 165, 27, 1, '', '#93a3b8', 500)]
+  W.forEach(([n, x, y, w, h], i) => {
+    const k = pop((u - IN[i]) / .5), op = cl((u - IN[i]) / .2) * o; if (op <= 0) return
+    const X = mix(x, 960 - w / 2, gather), Y = mix(y, 505 - h / 2, gather), z = mix(.86 + .14 * k, .12, gather)
+    s += box(X, Y, w, h, `opacity:${op};transform:scale(${z});background:#fff;border:2px solid #a9b9ce;border-radius:14px;box-shadow:0 20px 50px rgba(18,41,74,.16);overflow:hidden`, box(0, 0, w, 48, 'background:#dfe6f0') + T(n, 20, 9, 23, 1, '', NAVY, 700) + body[i](w, h))
+  })
+  const stops = [[420, 480, 1.2], [840, 640, 2.2], [1240, 470, 3.05], [1540, 660, 3.9], [980, 800, 4.75], [870, 625, 5.35], [1000, 800, 5.95], [1180, 440, 6.5], [960, 790, 7.05], [1500, 640, 7.55], [1000, 800, 8.1]]
+  if (u > 1 && gather < .5) {
+    let i = 0; while (i < stops.length - 1 && u >= stops[i + 1][2]) i++
+    const p = stops[i], q = stops[Math.min(i + 1, stops.length - 1)], f = io((u - p[2]) / Math.max(.01, q[2] - p[2])), x = mix(p[0], q[0], f), y = mix(p[1], q[1], f) - Math.sin(f * Math.PI) * 40
+    if (i >= 5 && i % 2) s += box(x + 24, y + 26, 92, 46, `background:${BLUE};border-radius:9px;color:#fff;font:700 21px/46px N;text-align:center;opacity:${1 - gather * 2}`, ['86.4%', '纪要', '片段'][(i - 5) / 2])
+    s += `<svg class="a" style="left:${x}px;top:${y}px;opacity:${1 - gather * 2};filter:drop-shadow(0 3px 5px rgba(0,0,0,.3))" width="36" height="46" viewBox="0 0 22 29"><path d="M1 1 2 23 8 17 13 27 18 24 13 15H21Z" fill="#111" stroke="#fff" stroke-width="2"/></svg>`
+  }
+  const h = fade(u, .15, 4.95, .5, .3), h2 = fade(u, 5.3, 8.3, .5, .3), h3 = fade(u, 9.0, 11.9, .5, .3)
+  s += C('做一次项目汇报，要打开几个软件？', 108 + (1 - h) * 24, 66, h, '', NAVY, 900) + C('找文件，抄数字，翻纪要，截视频，排版面', 206, 32, h * cl((u - 1.2) / .5), 'letter-spacing:.04em', GREY, 500)
+  s += C('人，成了软件之间的搬运工', 108 + (1 - h2) * 24, 66, h2, '', NAVY, 900) + C('真正需要你判断的，只是其中一小部分', 206, 32, h2 * cl((u - 5.8) / .5), 'letter-spacing:.04em', GREY, 500)
+  s += C('现在，说一句就够', 268 + (1 - h3) * 24, 84, h3, '', NAVY, 900)
+  const bar = out((u - 8.95) / .5), w = mix(80, 1240, bar), go = inn((u - 11.85) / .42)
+  if (bar > 0) s += box(960 - w / 2, 455, w, 104, `opacity:${cl((u - 8.95) / .15)};transform:scale(${1 + go * 26});background:${go > 0 ? NAVY : '#fff'};border:3px solid ${go > 0 ? NAVY : BLUE};border-radius:52px;box-shadow:0 20px 70px rgba(10,108,255,.24);overflow:hidden;white-space:nowrap`, go > 0 ? '' : `<div style="display:flex;align-items:center;gap:28px;height:98px;padding:0 44px">${wave(t, 46, BLUE, 7, u < 11.6 ? 1 : .1)}<span style="font-size:40px;font-weight:700">${'把星舟半年进展做成三页汇报，加上树林那段视频'.slice(0, cl(Math.floor((u - 9.35) / .098), 0, 40))}</span></div>`)
+  return [s]
+})
+
+const dark = o => box(0, 0, 1920, 1080, `opacity:${o};background:radial-gradient(1200px 760px at 50% 40%,#1c4379,#12294a 62%,#0d2039)`)
+scene(4, 6.12, (t, u) => {
+  const e = cl((u - S(2) + .1) / .4), k = i => out((u - i) / .75), w = i => `letter-spacing:${mix(.12, .0, k(i))}em`
+  return [dark(1 - e) + `<div class="a" style="inset:0;opacity:${1 - e};transform:scale(${1 + u * .008})">${`<div style="opacity:${cl(u / .2)};transform:scale(${mix(.7, 1, pop(u / .7))});transform-origin:960px 300px" class="a">${logo(870, 196, 180, '#fff', NAVY)}</div>`}${C('灵犀 OS', 412, 148, k(.25), w(.25), '#fff', 900)}${C('AI 原生智能体操作系统', 622, 62, k(.75), w(.75), '#a9cdff', 700)}${C('从以应用为中心，走向以意图和内容为中心', 734, 34, k(1.5), 'letter-spacing:.06em', '#c9dbf4', 500)}</div>`]
+})
+
+// One sentence becomes a report.
+const H = 6
+scene(H, 16.1, async (t, u) => {
+  const m = A.at.report, a = S(H), p = [0, 7.9, 14.9, 20.5, 25.9, S(10)]
+  let s = head(t, a + .15, a + p[1] - .2, '完整体验', ['一句话，', '做成一份汇报'], ['话还没说完，草稿已经上屏。', '说完之后，三页依次补齐。'])
+  const k1 = fade(u, 1.9, p[1] - .2)
+  s += T(`${m.first} 秒`, 110, 640, 104, k1, 'letter-spacing:-.02em', BLUE, 900) + T('从开口，到草稿出现', 116, 782, 28, k1, '', GREY, 500)
+  const r = await show('make', t, a, a + p[1], '32-report', [[0, m.speak - .3, m.end + .6], [m.end - m.speak + .9, m.answer + .4, m.answer + 5]])
+  s += said(t, a + .2, a + p[1] - .3, '把星舟半年进展做成三页汇报，加上树林那段视频', { pace: .235 })
+  // three pages, three sources
+  s += head(t, a + p[1], a + p[2] - .2, '完整体验', ['每一页，', '都来自你的文件'], ['点任意一个数字，', '都能回到原来那一行。'])
+  const page = [[0, '趋势图', '回归测试.csv', '第 8 行'], [2.4, '里程碑', '评审纪要.md', '第 7 行'], [4.8, '影片', 'C001.mp4', '0:07']]
+  const q = await show('pages', t, a + p[1], a + p[2], '32-report', [[0, m.page1, m.page1 + 2.3], [2.4, m.page2, m.page2 + 2.3], [4.8, m.page3, m.page3 + 2.4]], [[0, V], [.5, [238, 64, 680, 395.4]]])
+  page.forEach(([at, n, f, l], i) => { const k = out((u - p[1] - .45 - i * .1) / .5) * (1 - cl((u - p[2] + .2) / .3)), on = u - p[1] >= at && (i === 2 || u - p[1] < page[i + 1][0]); s += k < .01 ? '' : box(110, 610 + i * 92 + (1 - k) * 20, 520, 78, card + `opacity:${k};border-color:${on ? BLUE : '#c9d7e8'};${on ? 'box-shadow:0 0 0 5px rgba(10,108,255,.13);' : ''}`, T(n, 24, 18, 28, 1, '', on ? BLUE : NAVY, 900) + T(`${f}　<span style="color:${GREY}">${l}</span>`, 150, 22, 23, 1, 'font-family:M,N', NAVY, 500)) })
+  // change one page
+  s += head(t, a + p[2], a + p[3] - .2, '完整体验', ['说改哪一页，', '就只动哪一页'], ['第二页换成表格，', '另外两页一动不动。'])
+  const w = await show('table', t, a + p[2], a + p[3], '32-report', [[0, m.table - .1, m.table + 1.9], [2.0, m.tabled - .5, m.tabled + 4]])
+  s += said(t, a + p[2] + .1, a + p[3] - .3, '第二页换成表格', { pace: .2 }) + ring(w, [435, 460, 176, 104], (u - p[2] - 2.8) / .5)
+  s += head(t, a + p[3], a + p[4] - .2, '完整体验', ['句子可以改短，', '数字不能改错'], ['改写一旦动到数字，', '系统就不采用。'])
+  const x = await show('short', t, a + p[3], a + p[4], '32-report', [[0, m.short - .1, m.short + 1.7], [1.8, m.shorted - .7, m.shorted + 4]], [[0, V], [1.3, [238, 64, 680, 395.4]]])
+  s += said(t, a + p[3] + .1, a + p[4] - .3, '第一页这句短一点', { pace: .19 }) + ring(x, [284, 130, 404, 40], (u - p[3] - 3.0) / .5)
+  // leave with a file
+  s += head(t, a + p[4], a + p[5] - .1, '完整体验', ['导出，就是', '能改的 PPT'], ['图表是真图表，表格是真表格。', '文件放行，由你亲手按下。'])
+  for (const [i, v] of [[67.5, 13.5, 554, 311], [655.5, 13.5, 554, 311], [67.5, 340.5, 554, 311]].entries()) await show('ppt' + i, t, a + p[4] + .1 + i * .22, a + p[5] - .1, A.ppt, [[0, 0, 0]], [[0, v]], [[690, 190, 700, 394], [1120, 330, 700, 394], [780, 520, 700, 394]][i])
+  return [s]
+})
+
+// The whole system, one layer at a time.
+scene(16, 24.05, (t, u) => {
+  const beat = [['in', 2.9], ['intent', 6.0], ['agent', 8.3], ['surface', 10.6], ['content', 13.2], ['kv', 15.7], ['view', 15.9], ['data', 18.0], ['model', 18.2], ['trust', 20.4]], on = {}
+  beat.forEach(([n, a]) => { on[n] = cl((u - a) / .7) }); on.out = cl((u - 11.6) / .7)
+  const says = [[.2, 2.7, '一句话的背后', '是一套完整的系统'], [2.9, 5.8, '统一入口', '说话、打字，或选中一段内容，都能直接表达意图'], [6.0, 8.1, '意图运行时', '听懂你要什么，边听边理解'], [8.3, 10.4, '执行运行时', '调动能力，也守住边界'], [10.6, 13.0, '界面运行时', '按这件事，现场组装界面'], [13.2, 15.5, '内容运行时', '在你提问之前，先把资料读懂'], [15.7, 17.8, '双缓存', '算过的理解、用过的界面，都不再重来'], [18.0, 20.2, '资料与模型', '模型可以更换，资料始终是你的'], [20.4, 24.4, '可信治理', '授权、出处、确认、撤销，贯穿每一层']]
+  const now = says.findLast(s => u >= s[0]), hot = beat.findLast(b => u >= b[1])?.[0]
+  const glow = u < 22.3 ? (hot === 'view' ? 'kv' : hot === 'model' ? 'data' : hot) : ''
+  const start = out((u - .1) / .8), one = now === says[0]
+  let s = map(t, { on, ghost: cl((u - 2.4) / .7) * .8, hot: glow, o: 1 - cl((u - S(8) + .2) / .25), cam: [960, 540, mix(1.035, 1, io(u / 22))] })
+  says.forEach(([a, b, n, l], i) => { const k = fade(u, a, b - .1, .4, .2); if (!k) return; s += i ? C(n, 902 + (1 - k) * 18, 50, k, '', BLUE, 900) + C(l, 974 + (1 - k) * 18, 33, k, '', NAVY, 500) : C(n, 400 + (1 - k) * 26, 92, k, '', NAVY, 900) + C(l, 536 + (1 - k) * 26, 92, k * cl((u - .6) / .4), '', BLUE, 900) })
+  return [s]
+})
+
+scene(24, 25.05, t => [dive(t, 24, 'intent', '意图运行时', '听懂你要什么')])
+scene(25, 27.3, (t, u) => {
+  const a = S(25) - .1, b = S(27.2), e = 1 - cl((t - b) / .28), SENT = '把星舟半年进展做成三页汇报，加上树林那段视频', k = i => out((u - i) / .5) * e
+  let s = head(t, a, b, '意图运行时', ['把一句话，', '译成一项操作'], ['模型只决定做什么，', '数字始终从你的文件里取。'])
+  s += box(690, 150 + (1 - k(.1)) * 20, 1130, 104, card + `opacity:${k(.1)}`, box(32, 28, 60, 46, '', wave(t, 44, BLUE, 7, u < 2.1 ? 1 : .15)) + T(SENT.slice(0, Math.floor(cl(u - .3, 0, 9) / .075)), 116, 25, 36))
+  const parts = [['report', '做汇报', 0], ['星舟', '哪个项目', 176], ['3', '几页', 322], ['trend,timeline,media', '每页放什么', 398], ['树林', '哪段影片', 862]]
+  s += box(690, 296 + (1 - k(2.1)) * 20, 1130, 188, `opacity:${k(2.1)};background:#0f1f38;border-radius:16px;box-shadow:0 14px 40px rgba(18,41,74,.22)`, parts.map(([c, l, x], i) => { const j = out((u - 2.35 - i * .22) / .35); return T(c, 40 + x, 42 + (1 - j) * 14, 36, j, 'font-family:M,N;letter-spacing:-.01em', '#9cc4ff', 700) + T(l, 42 + x, 112, 25, j, '', '#8fa6c6', 500) }).join(''))
+  ;['语法约束', '操作存在', '参数合法'].forEach((c, i) => { const j = k(3.6 + i * .28); s += box(690 + i * 384, 526 + (1 - j) * 20, 362, 84, card + `opacity:${j}`, `<svg class="a" style="left:30px;top:22px" width="38" height="38" viewBox="0 0 38 38"><circle cx="19" cy="19" r="19" fill="${BLUE}"/><path d="M10 20l6 6 12-13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="30" stroke-dashoffset="${30 * (1 - cl((u - 3.8 - i * .28) / .3))}"/></svg>` + T(c, 88, 21, 31)) })
+  const j = k(4.7); s += box(690, 652 + (1 - j) * 20, 1130, 156, `opacity:${j};background:${SKY};border-radius:16px`, T('「停」「确认」「撤销」', 32, 24, 29) + T('固定规则，立即执行', 1098, 24, 29, 1, 'transform:translateX(-100%)', STEEL, 500) + T('其余每一句话', 32, 88, 29) + T('本机模型理解；说话途中，先画出草稿', 1098, 88, 29, 1, 'transform:translateX(-100%)', STEEL, 500) + box(32, 77, 1066, 2, 'background:#b9cee9'))
+  return [s]
+})
+scene(27.2, 28.85, async (t, u) => {
+  const a = S(27.2), b = S(28.8), L = b - a
+  const r = await show('ask', t, a, b, '33-own-words', [[0, 38.0, 40.2], [2.25, 42.3, 46]], [[0, [925, 322, 355, 206.5]], [2.3, V]])
+  return [head(t, a, b - .1, '意图运行时', ['有歧义，', '就先反问'], ['照平时的说法说就行。', '它理解成什么，用蓝字写给你看。']) + said(t, a + .05, a + 2.1, '比一下', { pace: .16 }) + said(t, a + 2.3, b - .2, '最高和最低', { pace: .16 }) + ring(r, [950, 398, 232, 142], (u < 2.2 ? (u - .7) / .5 : 0))]
+})
+scene(28.8, 30.55, async (t, u) => {
+  const a = S(28.8), b = S(30.5)
+  const r = await show('any', t, a, b, '35-anywhere', [[0, 6.3, 7.8], [1.5, 11.6, 17]], [[0, [20, 0, 1238, 720]], [1.7, [760, 172, 520, 302.4]]])
+  return [head(t, a, b - .1, '意图运行时', ['在任何软件里，', '都能开口'], ['选中一句话，请它核对：', '周报写着 92%，', '原文件第 8 行是 86.4%。']) + said(t, a + .05, b - .2, '帮我核对一下选中的这句', { pace: .13 }) + ring(r, A.at.any, (u - 3.0) / .5)]
+})
+scene(30.5, 32.05, async (t, u) => {
+  const a = S(30.5), b = S(32) - .05, m = A.at.talk, shift = .9
+  const r = await show('cut', t, a, b, '28-talk', [[0, m.why - shift, m.why + 2.3], [shift + 2.3, m.whyVoice - .3, m.whyVoice + 4]])
+  let s = head(t, a, b - .1, '意图运行时', ['它说着，', '你就能插话'], ['先压低音量，再判断要不要停。', '附和一声，它会接着讲。'])
+  const e = fade(t, a + .1, b - .1), n = 116, span = b - a, w = 1130, lane = (name, c, y, l) => T(l, 700, y - 17, 25, 1, '', c, 700) + [...Array(n)].map((_, i) => { const at = i / n * span, now = at < shift + 2.3 ? m.why - shift + at : m.whyVoice - .3 + at - shift - 2.3, v = at <= u ? cl((A.voice['28-talk'][name][Math.round(now * 50)] || 0) * 1.3) : 0; return box(790 + i * 8.8, y - 2 - 25 * v, 5, 4 + 50 * v, `background:${c};border-radius:3px;opacity:${at <= u ? 1 : .22}`) }).join('')
+  const X = at => 790 + (at + shift) / span * n * 8.8
+  s += `<div class="a" style="inset:0;opacity:${e}">${box(690, 846, w, 150, card)}${lane('autos', STEEL, 886, '系统')}${lane('you', BLUE, 956, '你')}${u > shift + m.duck ? box(X(m.duck), 854, 3, 134, 'background:#ff8a2b') + T(`${m.duck.toFixed(1)} 秒压低 · ${m.stop.toFixed(1)} 秒停下`, X(m.duck) + 210, 868, 26, out((u - shift - m.duck) / .3), `background:#fff;padding:0 10px`, '#d96a10', 700) : ''}</div>`
+  return [s]
+})
+
+scene(32, 33.05, t => [dive(t, 32, 'content', '内容运行时', '先把资料读懂')])
+scene(33, 35.85, (t, u) => {
+  const b = S(35.8) - S(33), e = 1 - cl((u - b) / .28), k = i => out((u - i) / .5) * e
+  let s = head(t, S(33) - .1, S(35.8), '内容运行时', ['在你提问之前，先读懂'], [], { y: 200, size: 66 })
+  const F = [['文档', '评审纪要.md'], ['表格', '回归测试.csv'], ['照片', 'P001.jpg'], ['视频', 'C001.mp4'], ['网页', '研究摘录']], y = i => 350 + i * 96
+  const hit = 1
+  const lines = F.map((_, i) => { const go = cl((u - 1.7 - i * .12) / .6), pass = i === hit; return pt(`M430 ${y(i) + 38}H${mix(430, 560, go)}`, pass && u > 2.6 ? BLUE : '#a9bbd3', pass && u > 2.6 ? 5 : 3) }).join('')
+  s += `<svg class="a" style="left:0;top:0;opacity:${e}" width="1920" height="1080">${lines}${pt(`M800 ${y(hit) + 38}H${mix(800, 910, cl((u - 2.9) / .4))}`, BLUE, u > 2.9 ? 5 : 0)}${[0, 1, 2, 3].map(i => { const yy = [430, 430, 660, 660][i], g = cl((u - 4.1 - i * .25) / .4); return g && i % 2 === 0 ? pt(`M1180 ${y(hit) + 38}H${mix(1180, 1225, cl(g * 2))}V${mix(y(hit) + 38, yy, cl(g * 2 - .5))}H${mix(1225, 1262, cl(g * 2 - 1))}`, BLUE, 5) : '' }).join('')}</svg>`
+  F.forEach(([n, f], i) => { const same = i !== hit && u > 2.5, edit = i === hit && u > 1.3; s += box(110, y(i) + (1 - k(.2 + i * .1)) * 20, 320, 76, card + `opacity:${k(.2 + i * .1) * (same ? .5 : 1)};border-color:${edit ? BLUE : '#c9d7e8'}`, T(n, 22, 19, 28, 1, '', edit ? BLUE : NAVY, 900) + T(f, 98, 24, 21, 1, 'font-family:M,N', GREY, 500)) + (same ? T('没变，跳过', 440, y(i) - 2, 22, out((u - 2.5) / .4) * e, '', '#8294ab', 500) : i === hit && edit ? T('有改动', 440, y(i) - 4, 23, out((u - 1.3) / .4) * e, '', BLUE, 700) : '') })
+  const stage = (x, w, a, n, l) => { const q = k(a), on = u > a + 1.2; return box(x, y(0) + (1 - q) * 20, w, y(4) - y(0) + 76, card + `opacity:${q};background:${on ? '#f5f9ff' : '#fff'};border-color:${on ? BLUE : '#c9d7e8'}`) + T(n, x + 24, y(0) + 26, 32, q, '', NAVY, 900) + l.map((z, i) => T(z, x + 24, y(3) + i * 42, 24, q, '', GREY, 500)).join('') }
+  s += stage(570, 232, 1.3, '变化检测', ['比对内容指纹，', '没变就复用']) + stage(920, 262, 2.6, '增量理解', ['切分、转写、看图，', '抽取可引用的事实'])
+  F.forEach((_, i) => { const q = out((u - 1.9 - i * .12) / .35) * e, d = i === hit, h = ['3f8a', '9c2e', 'b417', 'e05d', '71ca'][i]; s += T(`${h} ${d ? '≠' : '='} ${d ? '71b0' : h}`, 594, y(0) + 84 + i * 38, 23, q, 'font-family:M,N', d ? BLUE : '#9aa9bd', d ? 700 : 500) })
+  ;[['首条命中率', ''], ['2026-12', ''], ['86.4%', 'v'], ['第 8 行', '']].forEach(([l, v], i) => { const q = out((u - 3.3 - i * .18) / .35) * e; s += T(l, 944, y(0) + 86 + i * 44 + (i > 2 ? 14 : 0), v ? 38 : 26, q, 'font-family:M,N', v ? BLUE : NAVY, v ? 700 : 500) })
+  ;[['语义索引', '按意思找到内容', icon.dots], ['结构化事实', '指标、日期、行号', icon.graph], ['语音与镜头', '按台词和画面查找', icon.film], ['任务记忆', '延续目标和进度', icon.beads]].forEach(([n, l, f], i) => { const q = k(3.9 + i * .25), x = 1272 + i % 2 * 280, yy = 350 + (i >> 1) * 236; s += box(x, yy + (1 - q) * 20, 268, 224, card + `opacity:${q}`, `<svg class="a" style="left:0;top:0" width="268" height="100">${f(88, 32, 90, 50)}</svg>` + T(n, 0, 110, 29, 1, 'width:264px;text-align:center', NAVY, 900) + T(l, 0, 162, 22, 1, 'width:264px;text-align:center', GREY, 500)) })
+  const z = k(5.6); s += box(110, 866 + (1 - z) * 20, 1710, 92, `opacity:${z};background:${NAVY};border-radius:16px;color:#fff;font-size:36px;font-weight:700;line-height:92px;text-align:center`, '5 份资料改动 1 份，只重新理解这 1 份')
+  return [s]
+})
+scene(35.8, 38.05, async (t, u) => {
+  const a = S(35.8), b = S(38)
+  const r = await show('film', t, a, b, '29-media', [[0, 4.9, 5.5], [.6, 6.6, 8.9], [2.9, 11.8, 16]])
+  return [head(t, a, b - .1, '内容运行时', ['记得什么，', '就问什么'], ['文件名只是 C001.mp4。', '凭画面找到 0:07，', '再由原声自己回答。']) + said(t, a + .05, b - .2, '树林里的视频说了什么', { pace: .17 }) + ring(r, A.at.film, (u - 3.4) / .5)]
+})
+scene(38, 40.05, async (t, u) => {
+  const a = S(38), b = S(40) - .05
+  const r = await show('like', t, a, b, '29-media', [[0, 30.85, 32.7], [1.9, 37.3, 38.6], [3.2, 40.3, 44]])
+  return [head(t, a, b - .1, '内容运行时', ['用一张照片，', '找到一段影片'], ['画面、台词、照片，', '都能当作线索。']) + said(t, a + .05, a + 1.85, '海边的灯塔照片', { pace: .13 }) + said(t, a + 2.05, b - .2, '这张出现在哪段视频里', { pace: .13 })]
+})
+
+scene(40, 41.05, t => [dive(t, 40, 'agent', '执行运行时', '能办事，也有边界')])
+scene(41, 43.45, async (t, u) => {
+  const a = S(41) - .1, b = S(43.4), m = A.at.talk, e = 1 - cl((t - b) / .28)
+  const r = await show('note', t, a, b, '28-talk', [[0, m.note + 1.4, m.note + 3.2], [1.5, m.noteVoice - .2, m.noteVoice + 1.7], [3.3, m.yes, m.yes + 1.9], [5.2, m.undo, m.undo + 4]], [[0, [934, 0, 346, 616.4]]], [1367, 150, 453, 807])
+  let s = head(t, a, b - .1, '执行运行时', ['先念给你听，', '再动手'], ['说「确认」才写入，', '说「撤销」就退回。'], { size: 66 })
+  const steps = [['编排', '选择能力', .3], ['取证', '读取依据', .7], ['组装', '生成草稿', 1.1], ['复述', '完整念给你听', 1.6], ['确认', '由你决定', 3.5], ['生效', '写入，并记录去向', 4.4]], back = out((u - 5.7) / .6)
+  steps.forEach(([n, l, at], i) => { const q = out((u - .1 - i * .07) / .5) * e, on = u >= at && !(back > .3 && i > 2), now = on && (i === 5 || u < steps[i + 1][2]) && back < .3, y = 150 + i * 137; s += (i < 5 ? box(846, y + 104, 4, 33, `background:${on && u >= steps[i + 1][2] && !(back > .3 && i > 1) ? BLUE : '#c3d0e2'};opacity:${q}`) : '') + box(690, y, 560, 104, `opacity:${q};border-radius:16px;border:3px solid ${on ? BLUE : '#c9d7e8'};background:${now ? BLUE : '#fff'};${now ? 'box-shadow:0 12px 36px rgba(10,108,255,.3)' : ''}`, T(n, 30, 26, 38, 1, '', now ? '#fff' : on ? BLUE : NAVY, 900) + T(l, 530, 33, 27, 1, 'transform:translateX(-100%)', now ? '#dbe9ff' : GREY, 500)) })
+  if (back > 0) s += `<svg class="a" style="left:0;top:0;opacity:${e}" width="1920" height="1080"><path d="M1252 887H1306V476H1262" fill="none" stroke="#ff8a2b" stroke-width="5" stroke-linejoin="round" stroke-dasharray="560" stroke-dashoffset="${560 * (1 - back)}"/>${back > .9 ? '<path d="M1274 464l-14 12 14 12" fill="none" stroke="#ff8a2b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' : ''}</svg>` + T('撤销', 1276, 654, 27, back * e, 'background:#f4f7fb;padding:5px 3px', '#d96a10', 700)
+  s += said(t, a + .1, a + 1.5, '帮我记一下，周五前完成复测', { cx: 370, y: 700, pace: .08 }).replace('font-size:36px', 'font-size:29px') + said(t, a + 3.4, a + 5.1, '确认', { cx: 370, y: 700 }) + said(t, a + 5.3, b - .2, '撤销', { cx: 370, y: 700 })
+  return [s]
+})
+scene(43.4, 45.05, async (t, u) => {
+  const a = S(43.4), b = S(45)
+  const r = await show('goal', t, a, b, '16-17-goals', [[0, 4.6, 6.4], [1.7, 16.6, 18.2]], [[0, V], [1.9, [430, 20, 850, 494.4]]])
+  return [head(t, a, b - .1, '执行运行时', ['窗口关了，', '目标还在'], ['延迟越过 200 毫秒时，', '浏览器并没有打开。', '再回来，草稿已在等你复核。']) + pointer(r) + said(t, a + .05, b - .2, '持续关注星舟项目，P95 延迟超过 200 毫秒', { label: '你写下', live: false, pace: .05 }) + ring(r, A.at.goal, (u - 2.9) / .5)]
+})
+scene(45, 47.05, async (t, u) => {
+  const a = S(45), b = S(47) - .05
+  const r = await show('loop', t, a, b, '27-closed-loop', [[0, 18.3, 20.6], [2.2, 23.9, 27.1]], [[0, [320, 60, 850, 494.4]], [2.0, V]])
+  return [head(t, a, b - .1, '执行运行时', ['收回一份来源，', '依赖它的都停下'], ['查询、能力、目标、订阅，', '每一项都知道自己依据了谁，', '也写明了为什么停。'], { size: 64 }) + pointer(r) + ring(r, A.at.loop, (u - 3.0) / .5) + ['查询', '能力', '目标', '检查点', '订阅'].map((n, i) => { const k = fade(t, a + .5 + i * .08, b - .1), off = out((u - 2.7 - i * .16) / .3), x = 690 + i * 229; return box(x, 850 + (1 - k) * 18, 214, 92, `opacity:${k};background:#fff;border-radius:14px;border:3px solid ${off > .5 ? '#f0a468' : BLUE}`, T(n, 0, 10, 28, 1, 'width:208px;text-align:center', off > .5 ? '#8294ab' : NAVY, 900) + T(off > .5 ? '已停下' : '运行中', 0, 50, 22, 1, 'width:208px;text-align:center', off > .5 ? '#d96a10' : BLUE, 500)) }).join('')]
+})
+
+scene(47, 48.05, t => [dive(t, 47, 'surface', '界面运行时', '让任务决定界面')])
+scene(48, 50.05, async (t, u) => {
+  const a = S(48) - .1, b = S(50), m = A.at.report
+  let s = head(t, a, b - .1, '界面运行时', ['同一份资料，', '随任务换样子'], ['系统用可信组件装配界面，', '没有模型在现写代码。'])
+  const items = [['趋势图', '32-report', m.page1 + 1, [243.5, 70, 667, 376]], ['表格', '32-report', m.tabled + 2.5, [243.5, 70, 667, 376]], ['对比', '33-own-words', 46, [232, 43, 690, 389]], ['影片', '32-report', m.page3 + 1, [243.5, 70, 667, 376]]]
+  for (const [i, [n, take, at, v]] of items.entries()) {
+    const x = 690 + i % 2 * 580, y = 150 + (i >> 1) * 400
+    await show('form' + i, t, a + .15 + i * .5, b, take, [[0, at, at]], [[0, v]], [x, y, 550, 310], { radius: 14 })
+    const k = fade(t, a + .35 + i * .5, b - .1); s += T(`<b style="color:${BLUE}">${i + 1}</b>　${n}`, x + 6, y + 322, 29, k)
+  }
+  return [s]
+})
+scene(50, 52.05, async (t, u) => {
+  const a = S(50), b = S(52) - .05
+  const r = await show('next', t, a, b, '34-next-day', [[0, 8.95, 11.2], [2.45, 33.35, 38.6]], [[0, V], [2.6, [226, 32, 730, 424.6]]])
+  return [head(t, a, b - .1, '界面运行时', ['隔了一夜，', '接着昨天的做'], ['还是那几页、那个顺序。', '夜里更正的两处，已经标亮。']) + said(t, a + .05, a + 2.2, '昨天做到一半的那个接着弄', { pace: .12 }) + said(t, a + 2.5, b - .2, '和昨天那版比一下', { pace: .14 }) + ring(r, [240, 268, 678, 44], (u - 3.7) / .5, 2) + ring(r, [240, 391, 678, 44], (u - 4.1) / .5, 2)]
+})
+
+// The rest of the desktop, three at a time.
+const MORE = [[['工作画布', '卡片里是活的引用，不是抄来的数字', '15-board', A => A.at.more.board], ['证据与时间', '每个决定，都留着当时的依据', '12-13-history', A => A.at.more.history], ['主动发现', '新素材进来，自己找到要用它的提纲', '18-20-activity', A => A.at.more.activity]],
+  [['一处选中，处处可用', '同一段文字：检索、记录、订阅', '23-unified', A => A.at.more.unified], ['视频写进文稿', '画面、台词、时间码一起带走，可导出 Word', '06-clip', A => A.at.more.clip], ['能力包', '一份 JSON，就是一种新能力', '25-capabilities', A => A.at.more.sdk]]]
+scene(52, 56.05, async (t, u) => {
+  let s = head(t, S(52), S(56) - .3, '', ['桌面上，还有更多'], [], { y: 168, size: 66 })
+  for (const g of [0, 1]) {
+    const a = S(52 + g * 2), b = S(54 + g * 2) - .08
+    for (const [i, [n, l, take, at]] of MORE[g].entries()) {
+      const x = 110 + i * 580, c = at(A), k = fade(t, a + .25 + i * .16, b - .05)
+      const r = await show(`more${g}${i}`, t, a + .1 + i * .16, b, take, c.cuts, [[0, c.view]], [x, 300, 550, 460], { radius: 14 })
+      s += pointer(r) + T(n, x + 2, 790 + (1 - k) * 18, 38, k, '', NAVY, 900) + T(l, x + 2, 852 + (1 - k) * 18, 26, k, '', GREY, 500)
+    }
+  }
+  return [s]
+})
+
+// One sentence through all of it, with what each step really produced.
+scene(56, 60.03, (t, u) => {
+  const e = 1 - cl((u - S(4) + .22) / .22), at = [.5, 2.3, 4.1, 5.9, 7.7], w = 318, X = i => 110 + i * (w + 27.5), m = A.at.report
+  const names = [['意图入口', '语音、文字、选区'], ['语义理解', '一句话译成一项操作'], ['内容融合', '召回，并核对原文'], ['界面装配', '可信组件绑定数据'], ['动态成果', '可追问、可修改、可导出']]
+  let s = C('一句话，走完整个系统', 66 + (1 - out(u / .6)) * 20, 62, out(u / .6) * e, '', NAVY, 900)
+  const inside = [
+    k => `<div class="a" style="left:0;right:0;top:44px;text-align:center">${wave(t, 70, STEEL, 9)}</div>` + ['把星舟半年进展', '做成三页汇报', '加上树林那段视频'].map((l, i) => T(l, 0, 160 + i * 46, 29, cl(k * 4 - i), `width:${w - 6}px;text-align:center`)).join(''),
+    k => box(18, 26, w - 42, 150, 'background:#0f1f38;border-radius:12px', ['report 星舟 3', 'trend,timeline,', 'media 树林'].map((l, i) => T(l, 20, 16 + i * 40, 24, cl(k * 4 - i), 'font-family:M,N', '#9cc4ff', 500)).join('')) + ['语法约束', '操作存在', '参数合法'].map((l, i) => T(`<span style="color:${BLUE}">✓</span>　${l}`, 50, 198 + i * 40, 26, cl(k * 5 - 2 - i * .6))).join(''),
+    k => [['回归测试.csv : 8', '86.4%'], ['评审纪要.md : 7', '12 月 10 日交付'], ['C001.mp4 0:07', '树林，原声']].map(([f, v], i) => box(18, 22 + i * 100, w - 42, 88, `opacity:${cl(k * 4 - i)};background:#f5f9ff;border-left:6px solid ${BLUE};border-radius:8px`, T(f, 18, 9, 21, 1, 'font-family:M,N', BLUE, 700) + T(v, 18, 42, 27))).join(''),
+    k => [['趋势图', icon.chart], ['里程碑', icon.table], ['影片', icon.film]].map(([l, f], i) => box(18, 22 + i * 100, w - 42, 88, `opacity:${cl(k * 4 - i)};background:#f5f9ff;border:2px solid #dbe4ef;border-radius:10px`, `<svg class="a" style="left:0;top:0" width="130" height="84">${f(22, 18, 90, 46)}</svg>` + T(l, 138, 23, 27))).join(''),
+    k => [0, 1].map(i => `<img class="a" style="left:18px;top:${22 + i * 150}px;width:${w - 42}px;height:138px;object-fit:cover;object-position:0 0;border-radius:10px;border:2px solid #dbe4ef;opacity:${cl(k * 3 - i)}" src="../../../docs/promotion/xiaohongshu-mindloom/素材/${['汇报页', '表格页'][i]}.png">`).join('')]
+  names.forEach(([n, l], i) => {
+    const k = out((u - .1 - i * .08) / .5) * e, on = u >= at[i], now = on && (i === 4 || u < at[i + 1]), q = cl((u - at[i]) / 1.3), x = X(i)
+    s += box(x, 190 + (1 - k) * 24, w, 458, card + `opacity:${k};border:3px solid ${on ? BLUE : '#c9d7e8'};${now ? 'box-shadow:0 0 0 7px rgba(10,108,255,.13),0 18px 46px rgba(18,41,74,.16);' : ''}overflow:hidden`, box(0, 0, w, 112, `background:${on ? BLUE : SKY}`, T(n, 0, 16, 32, 1, `width:${w - 6}px;text-align:center`, on ? '#fff' : NAVY, 900) + T(l, 0, 66, 22, 1, `width:${w - 6}px;text-align:center`, on ? '#dbe9ff' : STEEL, 500)) + box(0, 112, w, 340, '', on ? inside[i](q) : ''))
+    if (i < 4) s += box(x + w + 2, 414, 23 * cl((u - at[i] - 1.35) / .4), 6, `background:${BLUE};opacity:${e}`)
+  })
+  const c = out((u - 1.0) / .6) * e
+  s += box(110, 682 + (1 - c) * 20, 1700, 82, `opacity:${c};background:#fff;border:2px solid #c9d7e8;border-radius:14px`, T('双缓存', 28, 21, 29, 1, '', NAVY, 900) + T('理解缓存　<span style="color:' + GREY + ';font-weight:500">内容索引 · 结构化事实 · 推理前缀</span>', 190, 23, 26) + T('界面缓存　<span style="color:' + GREY + ';font-weight:500">组件布局 · 历史版本 · 草稿</span>', 940, 23, 26))
+  s += box(110, 782 + (1 - c) * 20, 1700, 66, `opacity:${c};background:${NAVY};border-radius:14px`, T('可信治理', 28, 14, 28, 1, '', '#fff', 900) + T('授权 · 出处 · 确认 · 撤销 · 审计', 190, 17, 25, 1, '', '#cfe0f8', 500))
+  // when it happened, measured in the recording
+  const z = out((u - 1.4) / .6) * e, go = cl((u - 5.6) / 3.6), len = m.end - m.speak, P = v => 330 + v / 8 * 1410
+  s += `<div class="a" style="inset:0;opacity:${z}">${T('这一次的真实时间', 110, 916, 26, 1, '', GREY, 500)}${box(330, 930, 1410, 6, 'background:#d5dfec;border-radius:3px')}${box(330, 922, (P(len) - 330) * cl(go * 8 / len), 22, `background:${BLUE};border-radius:11px`)}${go * 8 > m.firstRaw ? box(P(m.firstRaw) - 3, 906, 6, 54, 'background:#ff8a2b;border-radius:3px') + T(`${m.first} 秒，草稿上屏`, P(m.firstRaw) - 6, 966, 27, 1, '', '#d96a10', 700) : ''}${go * 8 > len ? T(`${len.toFixed(1)} 秒，话音刚落`, P(len) - 6, 966, 27, 1, '', BLUE, 700) : ''}</div>`
+  return [s]
+})
+
+scene(60, 61.05, (t, u) => {
+  const k = out((u - .1) / .5), e = 1 - cl((u - B + .22) / .24)
+  return [map(t, { o: cl(u / .12) * e, flow: cl(u / 2.5) * 1.13 + .001, cam: [960, 540, 1.012 - u * .004] }) + C('意图驱动，内容为本，界面随任务生成', 920 + (1 - k) * 18, 52, k * e, '', NAVY, 900)]
+})
+scene(61, 64.05, (t, u) => {
+  const e = 1 - cl((u - S(3) + .2) / .24), k = i => out((u - i) / .55) * e
+  let s = head(t, S(61) - .1, S(64) - .2, '端侧性能', ['一台普通电脑，只用 CPU'], [], { y: 206, size: 70 })
+  ;[['单句推理', 1287, 600, ' ms', '用短指令代替 JSON'], ['模型私有内存', 2.3, .6, ' GB', '权重直接映射，不再复制'], ['首句等待', 18, 1.8, ' 秒', '提前载入模型，预读指令']].forEach(([n, a, b, unit, how], i) => {
+    const y = 366 + i * 178, q = k(.5 + i * .45), g = out((u - .8 - i * .45) / .7), h = io((u - 1.5 - i * .45) / .8), f = v => unit === ' ms' ? Math.round(v) : v.toFixed(1).replace('18.0', '18')
+    s += T(n, 110, y, 34, q, '', NAVY, 900) + T(how, 1010, y + 6, 25, q, 'transform:translateX(-100%)', GREY, 500)
+    s += box(110, y + 58, 900 * g, 26, `opacity:${q};background:#c9d5e4;border-radius:13px`) + T(f(a) + unit, 1034, y + 52, 28, q, '', '#8294ab', 500)
+    s += box(110, y + 96, mix(900, 900 * b / a, h) * g, 34, `opacity:${q};background:${BLUE};border-radius:17px`) + T(f(mix(a, b, h)) + unit, 110 + mix(900, 900 * b / a, h) * g + 22, y + 87, 38, q, '', BLUE, 900)
+  })
+  ;[['28 / 30', '没教过的日常说法，选对操作'], ['10–15 毫秒', '模型就绪后，检索一次画面'], ['0.2 秒', '听到插话，压低朗读']].forEach(([v, l], i) => { const q = k(2.6 + i * .35); s += box(1270, 366 + i * 178 + (1 - q) * 24, 550, 148, card + `opacity:${q}`, T(v, 34, 18, 54, 1, 'letter-spacing:-.02em', BLUE, 900) + T(l, 36, 95, 26, 1, '', GREY, 500)) })
+  s += T('单台 Windows 电脑（4 核 CPU，无独立显卡）的单次实测，输入为合成语音；28 / 30 来自自建中文测试集。', 110, 960, 23, k(3.4), '', '#8294ab', 500)
+  return [s]
+})
+scene(64, 66.05, (t, u) => {
+  const e = 1 - cl((u - S(2) + .2) / .24)
+  let s = C('把搬运交给系统', 222 + (1 - out(u / .6)) * 24, 74, out(u / .6) * e, '', NAVY, 900)
+  ;[['对用户', '专注判断', ['少搬运，少重复核对', '数字变了，有人提醒']], ['对开发者', '专注能力', ['一项能力，服务多个界面', '权限、交互、核对由系统提供']], ['对终端厂商', '掌握入口', ['意图与内容留在设备上', '模型可以自由更换']]].forEach(([n, v, l], i) => { const k = pop((u - .5 - i * .3) / .6), o = cl((u - .5 - i * .3) / .25) * e; s += box(110 + i * 580, 420 + (1 - k) * 50, 540, 400, card + `opacity:${o};border-radius:22px;overflow:hidden`, box(0, 0, 540, 10, `background:${BLUE}`) + T(n, 44, 58, 32, 1, '', BLUE, 700) + T(v, 42, 112, 66, 1, '', NAVY, 900) + l.map((z, j) => T(z, 44, 236 + j * 50, 30, 1, '', GREY, 500)).join('')) })
+  return [s]
+})
+scene(66, 80, (t, u) => {
+  const k = i => out((u - i) / .8), end = cl((t - A.length + 1.1) / 1.0)
+  return [dark(cl(u / .3)) + `<div class="a" style="inset:0;transform:scale(${1 + u * .004})"><div style="opacity:${cl((u - .1) / .25)};transform:scale(${mix(.8, 1, pop((u - .1) / .7))});transform-origin:960px 270px" class="a">${logo(880, 176, 160, '#fff', NAVY)}</div>${C('灵犀 OS', 366, 128, k(.3), '', '#fff', 900)}${C('把时间，留给判断', 560, 68, k(1.1), 'letter-spacing:.03em', '#a9cdff', 700)}${C('Apache-2.0 开源', 700, 32, k(2.0), 'letter-spacing:.05em', '#c9dbf4', 500)}</div>${C('产品画面为真实运行录制，等待有剪辑。资料与项目均为示例，演示输入为合成语音，成片不含人声。', 976, 23, k(2.6) * .85, '', '#8fa9cc', 500)}` + box(0, 0, 1920, 1080, `background:#0a1628;opacity:${end}`)]
+})
+
+async function draw(t) {
+  for (const n of Object.values(pool)) n.style.display = 'none'
+  let over = ''
+  for (const [a, b, f] of scenes) if (t >= a && t < b) for (const s of await f(t, t - a)) over += s
+  // Cards and maps never overlap a screen, so everything written sits above the recordings.
+  $('over').innerHTML = over + crumbs(t)
+  await Promise.all([...$('over').querySelectorAll('img')].map(i => i.decode().catch(() => {})))
+}
+window.begin = async data => {
+  A = data; for (const w of [500, 700, 900]) await document.fonts.load(`${w} 100px N`, '灵'); await document.fonts.load('500 40px M', 'a'); await document.fonts.load('700 40px M', 'a'); await document.fonts.ready
+}
+window.draw = draw
+</script>

@@ -1,5 +1,5 @@
-<p align="center"><a href="docs/film/mindloom.zh-CN.mp4"><img src="docs/film/mindloom.zh-CN.webp" width="100%" alt="灵犀 OS 发布影片：一句话变成三页汇报，随时打断，核对数字，接着昨天，四个运行时"></a></p>
-<p align="center"><strong><a href="docs/film/mindloom.zh-CN.mp4">▶ 观看有声完整版（88 秒）</a></strong><br><sub>产品画面为真实运行录制，等待有剪辑；示例数据，人声为合成。</sub></p>
+<p align="center"><a href="docs/film/mindloom.zh-CN.mp4"><img src="docs/film/mindloom.zh-CN.webp" width="100%" alt="灵犀 OS 完整讲解：一句话做成三页汇报，整体架构逐层展开，意图、内容、执行、界面四个运行时各配真实操作"></a></p>
+<p align="center"><strong><a href="docs/film/mindloom.zh-CN.mp4">▶ 观看完整讲解（3 分 34 秒，只有配乐，没有人声）</a></strong><br><sub>0:18 完整体验 · 0:49 整体架构 · 1:14 意图 · 1:38 内容 · 2:03 执行 · 2:25 界面 · 2:40 更多能力 · 2:52 一句话走完系统 · 3:08 端侧性能<br>产品画面为真实运行录制，等待有剪辑。资料为示例，演示输入为合成语音。</sub></p>
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong> ·
   <a href="#它的价值">价值</a> · <a href="#完整体验">完整体验</a> · <a href="#系统架构">系统架构</a> · <a href="#技术创新">技术创新</a> · <a href="#快速开始">快速开始</a> ·
