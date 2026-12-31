@@ -1,4 +1,5 @@
-<p align="center"><img src="docs/assets/hero.png" width="100%" alt="灵犀 OS：带依据的语音对话，后方是深色工作画布"></p>
+<p align="center"><a href="docs/film/mindloom.zh-CN.mp4"><img src="docs/film/mindloom.zh-CN.webp" width="100%" alt="灵犀 OS 发布影片：一句话变成三页汇报，随时打断，核对数字，接着昨天，四个运行时"></a></p>
+<p align="center"><strong><a href="docs/film/mindloom.zh-CN.mp4">▶ 观看有声完整版（88 秒）</a></strong><br><sub>产品画面为真实运行录制，等待有剪辑；示例数据，人声为合成。</sub></p>
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong> ·
   <a href="#它的价值">价值</a> · <a href="#完整体验">完整体验</a> · <a href="#系统架构">系统架构</a> · <a href="#技术创新">技术创新</a> · <a href="#快速开始">快速开始</a> ·
@@ -17,7 +18,7 @@
 
 ![一句话变成三页汇报：趋势图、里程碑和一段视频；第二页换成表格，一句话改短，最后在 PowerPoint 里打开](docs/demos/32-report.zh-CN.gif)
 
-**[观看有声版](docs/demos/32-report.zh-CN.mp4)**，或先看两分钟的[发布视频](docs/promotion/xiaohongshu-mindloom/视频/灵犀OS-发布视频.mp4)。「把星舟半年进展做成三页汇报，加上树林那段视频。」话还没说完，页面已经成形；之后每次修改，只动你说的那一页。每句话都由本机的模型理解。全程不碰鼠标、不打字：按 `F9` 开始，最后按一下回车放行文件。
+**[观看有声版](docs/demos/32-report.zh-CN.mp4)。**「把星舟半年进展做成三页汇报，加上树林那段视频。」话还没说完，页面已经成形；之后每次修改，只动你说的那一页。每句话都由本机的模型理解。全程不碰鼠标、不打字：按 `F9` 开始，最后按一下回车放行文件。
 
 | 现在的电脑 | 灵犀 OS |
 | --- | --- |
@@ -155,6 +156,8 @@
 
 操作系统过去管理应用、文件和窗口。灵犀 OS 在它们之上，再管理三样东西：**你的意图、你的内容，以及为这件事组织起来的界面。**
 
+<p align="center"><a href="docs/assets/paradigm.zh-CN.png"><img src="docs/assets/paradigm.zh-CN.png" width="100%" alt="从应用中心到意图中心：左侧是多个独立软件窗口，右侧是灵犀 OS 的真实汇报界面"></a></p>
+
 | 抽象 | 传统系统 | 灵犀 OS |
 | --- | --- | --- |
 | 交互入口 | 应用、菜单、桌面图标 | 意图栏、语音、选中的文字 |
@@ -164,7 +167,7 @@
 | 内容呈现 | 预先做好的界面 | 按任务装配的界面 |
 | 系统状态 | 进程、窗口、文件 | 目标、依据、决定和进度 |
 
-[![意图、内容、智能体、界面四个运行时及反馈路径](docs/assets/runtime.zh-CN.svg)](docs/assets/runtime.zh-CN.svg)
+<p align="center"><a href="docs/assets/runtime.zh-CN.png"><img src="docs/assets/runtime.zh-CN.png" width="100%" alt="整体架构：意图、执行、界面三个运行时在上，内容运行时、推理缓存和界面状态在下，底部是可信治理"></a></p>
 
 模型和智能体可以更换，资料、权限和进度留在系统里。每个运行时各管一件事：
 
@@ -181,13 +184,25 @@
 
 **没有模型在现写界面代码**，对话里念出来的事实由你的数据行拼成，而不是生成出来的。只有你要求改写某句话时，模型才会动文字，并受下文的限制。
 
+### 一句话，走完整个系统
+
+同一句话依次经过五步，每一步产生的内容都能查看和核对。先算好的理解和界面留在两个缓存里，下次直接复用。
+
+<p align="center"><a href="docs/assets/journey.zh-CN.png"><img src="docs/assets/journey.zh-CN.png" width="100%" alt="一句话依次经过意图入口、语义理解、内容融合、界面装配、动态成果，下方是双缓存引擎，右侧是可信治理"></a></p>
+
 ### 把理解提前到空闲时
 
-[![内容索引、检索、证据核验与缓存生命周期](docs/assets/content.zh-CN.svg)](docs/assets/content.zh-CN.svg)
+<p align="center"><a href="docs/assets/content.zh-CN.png"><img src="docs/assets/content.zh-CN.png" width="100%" alt="内容层：前台召回并核验原文，中间是认知存储与推理缓存，后台做变化检测和增量理解"></a></p>
 
 等你提问才第一次打开文件，就已经晚了。灵犀 OS 在空闲时处理变化的内容，提问时只做召回和核对。[五份资料的实验](scripts/measure-cache.mjs)里，改动一份 CSV 只重新解析这一份，图表显示新值。[本地写作实验](docs/writer-cache.md)里，只改提示词末尾，复用 187 个 token，新算 7 个。
 
 派生出来的索引、摘要和界面都继承原文件的权限。文件变化或撤权，它们一起失效。
+
+### 可核对，可撤销的执行
+
+写入前先完整复述，由你确认。来源更新、删除或收回授权时，依赖它的对话、汇报、画布、关注和决定会一起得到处理。
+
+<p align="center"><a href="docs/assets/execution.zh-CN.png"><img src="docs/assets/execution.zh-CN.png" width="100%" alt="一次写入的六个步骤，以及一份来源更新后五类结果各自如何处理"></a></p>
 
 [对话设计](docs/roadmap.md#full-duplex-conversation) · [模型与系统的分工](docs/roadmap.md#model-led-conversation) · [内容层设计](docs/autos-content-design.md) · [多模态处理](docs/autos-media-design.md)
 

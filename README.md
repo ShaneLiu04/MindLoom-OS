@@ -1,4 +1,5 @@
-<p align="center"><img src="docs/assets/hero.png" width="100%" alt="MindLoom OS: a spoken conversation with its evidence beside it, in front of a dark work board"></p>
+<p align="center"><a href="docs/film/mindloom.mp4"><img src="docs/film/mindloom.webp" width="100%" alt="The MindLoom OS film: one sentence becomes a three-page report, interruption, fact-checking, picking up yesterday, and the four runtimes"></a></p>
+<p align="center"><strong><a href="docs/film/mindloom.mp4">▶ Watch the full film with sound (88 s)</a></strong><br><sub>Real recordings with waits trimmed. Sample data, synthetic voices speaking Chinese.</sub></p>
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> ·
   <a href="#why-it-matters">Value</a> · <a href="#the-experience">Experience</a> · <a href="#architecture">Architecture</a> · <a href="#what-is-new-here">Technology</a> · <a href="#quick-start">Quick start</a> ·
@@ -17,7 +18,7 @@
 
 ![One spoken sentence becomes a three-page report with a chart, milestones and a film clip. Page two turns into a table, a line is shortened, and the file opens in PowerPoint](docs/demos/32-report.gif)
 
-**[Watch with sound](docs/demos/32-report.mp4)**, or start with the two-minute [launch film](docs/promotion/xiaohongshu-mindloom/视频/灵犀OS-发布视频.mp4) (in Chinese). "Turn Xingzhou's half year into a three-page report, with that forest clip." The pages form while you are still talking, and each correction changes one page. A model on this computer understands every sentence. No mouse and no typing: `F9` starts it, and one press of Enter lets the file out.
+**[Watch with sound](docs/demos/32-report.mp4).** "Turn Xingzhou's half year into a three-page report, with that forest clip." The pages form while you are still talking, and each correction changes one page. A model on this computer understands every sentence. No mouse and no typing: `F9` starts it, and one press of Enter lets the file out.
 
 | Today | With MindLoom |
 | --- | --- |
@@ -155,6 +156,8 @@ All recordings use isolated sample data. The eight voice recordings run in real 
 
 An operating system has always managed applications, files and windows. MindLoom adds three things on top: **what you mean, what you know, and the interface that forms around the task.**
 
+<p align="center"><a href="docs/assets/paradigm.png"><img src="docs/assets/paradigm.png" width="100%" alt="From app-centric to intent-centric: separate app windows on the left, a real MindLoom report on the right"></a></p>
+
 | Abstraction | Conventional system | MindLoom OS |
 | --- | --- | --- |
 | Entry point | Apps, menus, desktop icons | Intent bar, voice, selected text |
@@ -164,7 +167,7 @@ An operating system has always managed applications, files and windows. MindLoom
 | Presentation | Designed in advance | Assembled for the task |
 | System state | Processes, windows, files | Goals, evidence, decisions, progress |
 
-[![Intent, Content, Agent and Surface runtimes and their feedback paths](docs/assets/runtime.svg)](docs/assets/runtime.svg)
+<p align="center"><a href="docs/assets/runtime.png"><img src="docs/assets/runtime.png" width="100%" alt="Architecture: Intent, Agent and Surface runtimes above; Content Runtime, model cache and surface state below; trust and governance underneath"></a></p>
 
 Models and agents can be replaced. Your material, permissions and progress stay with the system. Each runtime has one job:
 
@@ -181,13 +184,25 @@ Models and agents can be replaced. Your material, permissions and progress stay 
 
 **No model writes interface code**, and facts spoken in Talk are assembled from your rows rather than generated. The model may only reword a line you ask it to, within the limits described below.
 
+### One sentence, through the whole system
+
+The same sentence passes through five steps, and what each step produces can be inspected. Work done once stays in two caches and is reused.
+
+<p align="center"><a href="docs/assets/journey.png"><img src="docs/assets/journey.png" width="100%" alt="A sentence passes through the intent bar, understanding, content fusion, assembly and the live result, with two caches below and a trust layer beside it"></a></p>
+
 ### Understanding moves to idle time
 
-[![Content ingestion, retrieval, evidence checks and cache lifetime](docs/assets/content.svg)](docs/assets/content.svg)
+<p align="center"><a href="docs/assets/content.png"><img src="docs/assets/content.png" width="100%" alt="Content layer: recall and checking in front, the cognitive store and model cache in the middle, change detection and incremental understanding behind"></a></p>
 
 Opening a file for the first time when you ask about it is too late. MindLoom processes changes while the computer is idle, so a question only has to recall and check. In a [five-source check](scripts/measure-cache.mjs), editing one CSV re-parsed one file and the chart showed the new value. In a [local writer run](docs/writer-cache.md), changing the end of a prompt reused 187 tokens and computed 7.
 
 Indexes, summaries and surfaces inherit the permissions of the file they came from. When it changes or is revoked, they expire with it.
+
+### Actions you can check and take back
+
+A change is read back in full and waits for your confirmation. When a source is updated, deleted or revoked, the conversations, reports, boards, watches and decisions that used it are all dealt with.
+
+<p align="center"><a href="docs/assets/execution.png"><img src="docs/assets/execution.png" width="100%" alt="Six steps in the life of a change, and how five kinds of results respond when one source changes"></a></p>
 
 [Conversation design](docs/roadmap.md#full-duplex-conversation) · [Model and system roles](docs/roadmap.md#model-led-conversation) · [Content design](docs/autos-content-design.md) · [Media pipeline](docs/autos-media-design.md)
 

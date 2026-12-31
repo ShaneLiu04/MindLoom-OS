@@ -1,0 +1,235 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- The keynote film. stage.py opens this page, calls draw(t) for every frame and photographs it. Nothing here runs on a clock. -->
+<style>
+@font-face{font-family:N;src:url(../../../build/fonts/NotoSansSC.ttf);font-weight:100 900}
+@font-face{font-family:M;src:url(../../../build/fonts/JBMono.ttf);font-weight:100 800}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1920px;height:1080px;overflow:hidden;background:#03050a;font-family:N,sans-serif;color:#fff}
+#all,#sky,#world,#over,#back{position:absolute;inset:0;overflow:hidden}
+#world{perspective:1700px;perspective-origin:50% 44%}
+.n{position:absolute;left:50%;top:50%;transform-style:preserve-3d}
+.w{border-radius:18px;overflow:hidden;background:#0b1220}
+.w canvas{display:block;width:100%;height:100%}
+.refl{-webkit-mask-image:linear-gradient(to top,rgba(0,0,0,.42),rgba(0,0,0,0) 46%)}
+.t{position:absolute;white-space:nowrap;font-weight:900;line-height:1.15;letter-spacing:-.02em;padding-bottom:.16em}
+.c{left:0;width:1920px;text-align:center}
+.g{background:linear-gradient(180deg,#fff 30%,#9dc3ff 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.b{background:linear-gradient(180deg,#8fc0ff 10%,#1a74ff 90%);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.bar{position:absolute;border-radius:3px;bottom:0}
+.plane{border-radius:26px;overflow:hidden;border:2px solid #2d4f86;background:#0c1830}
+</style>
+<body><div id="all"><div id="sky"></div><div id="back"></div><div id="world"></div><div id="over"></div></div>
+<script>
+const Q = new URLSearchParams(location.search), EN = Q.get('lang') === 'en', $ = i => document.getElementById(i), L = (zh, en) => EN ? en : zh
+const TAKES = '../../../build/takes/', W = $('world')
+let A                                   // from stage.py: cuts, beats, loudness curves
+const DROP = 14.571, BAR = 60 / 140 * 4, S = b => DROP + b * BAR
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k
+const out = x => 1 - (1 - cl(x)) ** 4, inn = x => cl(x) ** 3, io = x => { x = cl(x); return x < .5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2 }
+const back = x => { x = cl(x) - 1; return 1 + 2.4 * x ** 3 + 1.4 * x ** 2 }
+const env = (name, t) => A[name][cl(Math.round(t * 60), 0, A[name].length - 1)] || 0
+
+// ---- pictures
+const cache = new Map()
+function pic(src) {
+  if (!cache.has(src)) {
+    cache.set(src, new Promise((ok, no) => { const i = new Image(); i.onload = () => i.decode().then(() => ok(i)); i.onerror = () => no(Error(src)); i.src = src }))
+    if (cache.size > 70) cache.delete(cache.keys().next().value)
+  }
+  return cache.get(src)
+}
+const frameAt = (take, t) => { const T = A.times[take]; let a = 0, b = T.length - 1; while (a < b) { const m = (a + b + 1) >> 1; T[m] <= t ? a = m : b = m - 1 } return `${TAKES}${take}/${String(a).padStart(5, '0')}.jpg` }
+async function paint(cv, src, [x, y, w, h]) {
+  const key = src + x + y + w
+  if (cv.dataset.k === key) return
+  const im = await pic(src), k = im.naturalWidth / 1280
+  cv.getContext('2d').drawImage(im, x * k, y * k, w * k, h * k, 0, 0, cv.width, cv.height)
+  cv.dataset.k = key
+}
+// ---- things that stand on the stage
+function thing(cls, w, h, density = 2) {
+  const n = document.createElement('div'); n.className = 'n ' + cls; n.style.width = w + 'px'; n.style.height = h + 'px'; n.style.display = 'none'
+  if (density) { const c = document.createElement('canvas'); c.width = w * density; c.height = h * density; n.append(c); n.cv = c }
+  W.append(n); return n
+}
+const put = (n, tf, o = 1, more = '') => { n.style.display = o > .003 ? '' : 'none'; n.style.transform = 'translate(-50%,-50%) ' + tf; n.style.opacity = o; n.style.filter = more }
+const VIEW = [214, 0, 1066, 720]
+const screen = thing('w', 1066, 720, 2), floor = thing('w refl', 1066, 720, 1), wide = thing('w', 1280, 720, 1.5), wideFloor = thing('w refl', 1280, 720, 1)
+const cards = [0, 1, 2].map(() => thing('w', 667, 376, 2)), decks = [0, 1, 2].map(() => thing('w', 560, 315, 1.6)), wall = [...Array(15)].map(() => thing('w', 640, 432, 1))
+const base = thing('plane', 860, 330, 0), planes = [0, 1, 2, 3].map(() => thing('plane', 760, 300, 0))
+base.style.cssText += 'background:linear-gradient(90deg,#0a55d8,#2b86ff);border-color:#8fc0ff'
+planes.forEach(p => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;border-radius:16px'; p.append(c); p.cv = c })
+
+// ---- type
+const T = (text, x, y, size, o, more = '', cls = 'g') => o < .004 ? '' : `<div class="t ${cls}" style="${x === null ? '' : `left:${x}px;`}top:${y}px;font-size:${size}px;opacity:${o.toFixed(3)};${more}">${text}</div>`
+// A word that lands: from large and soft to sharp, holds, then flies past the lens.
+function slam(text, t, a, b, { y = 400, size = 230, cls = 'c g', fly = true, x = null } = {}) {
+  if (t < a || t > b + .3) return ''
+  const k = out((t - a) / .3), e = fly ? inn((t - b + .1) / .4) : cl((t - b) / .2), z = mix(1.9, 1, k) * (1 + (t - a) * .035) * (fly ? 1 + e * 5 : 1)
+  const soft = (1 - k) * 26 + (fly ? e * 18 : 0)
+  return T(text, x, y, size, cl((t - a) / .1) * (1 - e), `transform:scale(${z.toFixed(4)});${soft > .3 ? `filter:blur(${soft.toFixed(1)}px);` : ''}`, cls)
+}
+const chip = (text, t, a, b) => { const k = out((t - a) / .35) * (1 - cl((t - b) / .25)); return k < .01 ? '' : `<div style="position:absolute;left:0;width:1920px;top:${948 + (1 - k) * 26}px;text-align:center;opacity:${k}"><span style="display:inline-flex;align-items:center;gap:24px;height:84px;padding:0 44px 0 30px;border-radius:42px;background:linear-gradient(180deg,#1b7bff,#0759e0);box-shadow:0 14px 60px rgba(20,110,255,.55);font-weight:700;font-size:${EN ? 38 : 44}px">${voice(t)}${text}</span></div>` }
+const voice = t => `<span style="display:inline-flex;align-items:center;gap:5px;height:44px">${[0, 1, 2, 3, 4, 5, 6].map(i => `<i style="width:6px;border-radius:3px;background:#fff;height:${(7 + 40 * cl(env('you', t - Math.abs(i - 3) * .03) * (.65 + .35 * Math.sin(i * 2.1 + t * 21)))).toFixed(1)}px"></i>`).join('')}</span>`
+function stat(big, small, t, a, b, x = 96, y = 820, size = 150) {
+  if (t < a || t > b + .3) return ''
+  const k = out((t - a) / .35), o = k * (1 - cl((t - b) / .25))
+  return T(big, x, y, size, o, `transform:translateX(${(1 - k) * -90}px);text-shadow:none;filter:drop-shadow(0 0 34px rgba(30,120,255,.6))`, 'b') + T(small, x + 8, y + size * 1.12, 38, o * cl((t - a - .15) / .3), 'font-weight:700;letter-spacing:0;color:#d9e6fb', '')
+}
+
+// ---- camera on the screen: [time, x, y, z, tilt, turn, roll, size, look-at x, look-at y]
+function shoot(keys, t, ease = io) {
+  let i = 0; while (i < keys.length - 2 && t >= keys[i + 1][0]) i++
+  const [p, q] = [keys[i], keys[Math.min(i + 1, keys.length - 1)]], k = ease((t - p[0]) / Math.max(.001, q[0] - p[0]))
+  return p.slice(1).map((v, j) => mix(v, q[j + 1], k))
+}
+function pose([x, y, z, rx, ry, rz, s, fx, fy], w, h, t, alive = 1) {
+  rx += Math.sin(t * .8) * 1.1 * alive; ry += Math.sin(t * .62 + 1) * 2.2 * alive
+  return `translate3d(${x}px,${y}px,${z}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${s}) translate(${w / 2 - fx}px,${h / 2 - fy}px)`
+}
+async function perform(t, node, mirror, view, keys, o = 1, { dim = 0, clip = '' } = {}) {
+  const cut = A.cuts.filter(c => t >= c.at - 1e-6).at(-1) || A.cuts[0], src = frameAt(cut.take, Math.min(cut.b - .02, cut.a + Math.max(0, t - cut.at)))
+  await paint(node.cv, src, view); await paint(mirror.cv, src, view)
+  const p = pose(shoot(keys, t), view[2], view[3], t), kick = env('kick', t)
+  put(node, p, o, dim > .01 ? `brightness(${1 - dim * .8})` : ''); node.style.clipPath = clip; node.style.boxShadow = `0 0 0 2px rgba(150,195,255,.35),0 0 ${90 + kick * 80}px rgba(40,125,255,${.3 + kick * .3}),0 60px 120px rgba(0,0,0,.7)`
+  put(mirror, p + ` translateY(${view[3] + 14}px) scaleY(-1)`, o * .55 * (clip ? 0 : 1) * (1 - dim), 'blur(5px)')
+}
+
+// ---- room: light from above, a floor with a horizon, everything breathing with the bass
+function room(t, power, warm = 0) {
+  const k = env('kick', t), p = power, sway = Math.sin(t * .5) * 7
+  const beam = (x, a, w, o) => `<div style="position:absolute;left:${x - 700}px;top:-260px;width:1400px;height:1500px;transform-origin:50% 0;transform:rotate(${a}deg);background:conic-gradient(from ${180 - w}deg at 50% 0,rgba(90,160,255,0),rgba(120,180,255,${o}) ${w}deg,rgba(90,160,255,0) ${w * 2}deg,rgba(90,160,255,0));-webkit-mask-image:linear-gradient(#000 10%,transparent 82%)"></div>`
+  return `<div style="position:absolute;inset:0;opacity:${p}"><div style="position:absolute;inset:0;background:radial-gradient(1200px 620px at 50% 44%,rgba(18,80,190,${.42 + k * .2}),rgba(6,20,52,.35) 55%,rgba(3,5,10,0) 100%)"></div>
+${beam(260, -20 + sway, 7, .2 + k * .16)}${beam(1660, 20 - sway, 7, .2 + k * .16)}${beam(720, -7 - sway * .6, 4, .12 + k * .1)}${beam(1200, 7 + sway * .6, 4, .12 + k * .1)}
+<div style="position:absolute;left:-600px;width:3120px;top:800px;height:900px;perspective:620px;perspective-origin:50% 0;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 16%,transparent 34%)"><div style="position:absolute;left:0;right:0;top:0;height:2400px;transform-origin:50% 0;transform:rotateX(76deg);background:repeating-linear-gradient(90deg,rgba(90,160,255,.34) 0 3px,transparent 3px 130px),repeating-linear-gradient(0deg,rgba(90,160,255,.34) 0 3px,transparent 3px 130px);background-position:0 ${(t * 90) % 130}px"></div></div>
+<div style="position:absolute;left:0;right:0;top:797px;height:3px;background:linear-gradient(90deg,transparent,rgba(130,185,255,${.35 + k * .5}) 30%,rgba(190,220,255,${.6 + k * .4}) 50%,rgba(130,185,255,${.35 + k * .5}) 70%,transparent)"></div></div>`
+}
+const flash = (t, at, power = 1, d = .5) => { const k = t < at ? 0 : 1 - (t - at) / d; return k <= 0 ? '' : `<div style="position:absolute;inset:0;background:radial-gradient(1300px 700px at 50% 45%,rgba(235,244,255,${k ** 2 * power}),rgba(60,140,255,${k ** 2 * power * .6}) 60%,rgba(20,80,220,${k ** 2 * power * .25}))"></div><div style="position:absolute;left:0;right:0;top:${474 - 5 * k}px;height:${8 * k + 2}px;opacity:${k};background:linear-gradient(90deg,transparent,#7db4ff 25%,#fff 50%,#7db4ff 75%,transparent);box-shadow:0 0 60px 14px rgba(70,150,255,.8)"></div>` }
+
+const mark = (size, t, a) => { const k = out((t - a) / .42), d = (1 - k) * 900, m = cl((t - a - .36) / .06); return `<svg viewBox="-10 -10 116 116" width="${size}" height="${size}" style="overflow:visible;filter:drop-shadow(0 0 50px rgba(30,120,255,.75))"><defs><clipPath id="cp"><path d="M36 32C58.500 32 64 37.500 64 60S58.500 88 36 88 8 82.500 8 60 13.500 32 36 32Z"/></clipPath></defs><path transform="translate(${-d / 3} 0)" d="M36 32C58.500 32 64 37.500 64 60S58.500 88 36 88 8 82.500 8 60 13.500 32 36 32Z" fill="#fff"/><circle transform="translate(${d / 3} 0)" cx="61" cy="35" r="27" fill="#0a6cff"/><circle cx="61" cy="35" r="27" fill="#04102a" clip-path="url(#cp)" opacity="${m}"/></svg>` }
+
+// ---- the film
+const SAID = EN ? [['Turn Xingzhou&#39;s', 1.42], ['half year', 1.95], ['into a report', 2.8]] : [['把星舟', 1.42], ['半年进展', 1.95], ['做成汇报', 2.75]]
+async function draw(t) {
+  for (const n of W.children) n.style.display = 'none'
+  let sky = '', behind = '', over = ''
+  const at = b => S(b), inside = (a, b) => t >= S(a) && t < S(b)
+  if (t < DROP) {
+    // One sentence in the dark. The screen rises when the product really starts drawing, before the sentence is over.
+    sky = room(t, out((t - 2.5) / 1.2))
+    if (t < 1.36) over += slam(L('一句话。', 'One sentence.'), t, .12, 1.12, { size: 200, fly: false })
+    SAID.forEach(([w, a], i) => { over += slam(w, t, a, SAID[i + 1]?.[1] - .08 || 3.35, { size: EN ? 190 : 260, y: 380, fly: i === 2, cls: 'c ' + (i === 1 ? 'b' : 'g') }) })
+    if (t < 2.7) over += `<div style="position:absolute;left:0;width:1920px;top:830px;height:120px;display:flex;justify-content:center;align-items:center;gap:7px;opacity:${cl((t - 1.3) / .2) * (1 - cl((t - 2.45) / .25))}">${[...Array(90)].map((_, i) => `<i style="width:8px;border-radius:4px;background:#4b97ff;height:${(5 + 115 * cl(env('you', t - Math.abs(i - 45) * .011) * (.55 + .45 * Math.sin(i * 1.7 + t * 14)))).toFixed(1)}px"></i>`).join('')}</div>`
+    if (t > 2.3) {
+      const burst = io((t - 9.75) / 1.0), keys = [[2.3, 0, 900, -900, 58, 0, 0, .9, 533, 360], [3.9, 330, -50, 0, 7, -20, 1, 1.0, 533, 360], [6.9, 345, -50, 40, 5, -12, 0, 1.03, 533, 360], [7.9, 0, -40, 0, 4, 8, 0, 1.12, 533, 360], [9.6, 60, -10, 200, 2, -10, 0, 1.3, 440, 330], [10.9, 0, -60, -900, 14, 0, 0, 1.15, 533, 360], [13.9, 0, -60, -1250, 16, 0, 0, 1.15, 533, 360]]
+      await perform(t, screen, floor, VIEW, keys, cl((t - 2.3) / .3) * (1 - burst * .62) * (1 - inn((t - 13.9) / .6)))
+      over += chip(L('把星舟半年进展做成三页汇报，加上树林那段视频', '“A three-page report on Xingzhou&#39;s half year, plus that forest clip.”'), t, 3.5, 7.7)
+      over += stat(L('0.9 秒', '0.9 s'), L('从开口，到草稿上屏', 'from first word to draft'), t, 3.9, 7.2, 90, 330, 210)
+      if (burst > 0) for (const [i, f] of [['32-report', 24], ['32-report', 33], ['32-report', 36.4]].entries()) {
+        await paint(cards[i].cv, frameAt(...f), [243.5, 70, 667, 376])
+        const k = back((t - 9.8 - i * .13) / .85), spin = (t - 10.4) * 2.2, leave = inn((t - 13.75 - i * .05) / .75)
+        put(cards[i], `translate3d(${mix(-90, [-590, 0, 590][i], k)}px,${mix(-60, [-10, -70, -10][i], k) + Math.sin(t * 1.4 + i * 2) * 9}px,${mix(120, [-60, 300, -60][i], k) + leave * 1500}px) rotateX(${mix(0, 5, k)}deg) rotateY(${mix(0, [30, 0, -30][i], k) + spin * (i - 1) * -1}deg) scale(${mix(.8, [.98, .98, .98][i], k)})`, cl((t - 9.8 - i * .13) / .12) * (1 - leave))
+        cards[i].style.boxShadow = `0 0 0 2px rgba(150,195,255,.5),0 0 90px rgba(40,125,255,.45),0 50px 90px rgba(0,0,0,.6)`
+      }
+      over += slam(L('三页汇报，当场成形', 'Three pages. Live.'), t, 10.55, 13.8, { y: 836, size: 128 })
+    }
+    over += `<div style="position:absolute;inset:0;background:#000;opacity:${inn((t - 14.2) / .34)}"></div>`
+  } else if (inside(0, 3)) {
+    const e = inn((t - at(3) + .4) / .4)
+    sky = room(t, 1); over = flash(t, DROP, 1, .8)
+    over += `<div style="position:absolute;inset:0;transform:scale(${(1 + (t - DROP) * .014 + e * 3).toFixed(4)});opacity:${1 - e};filter:blur(${(e * 16).toFixed(1)}px)"><div style="position:absolute;left:0;width:1920px;top:118px;text-align:center">${mark(330, t, DROP)}</div>${slam(L('灵犀 OS', 'MindLoom OS'), t, DROP + BAR / 4, 99, { y: 470, size: 236 })}${slam(L('AI 原生智能体操作系统', 'The AI-native agentic OS'), t, DROP + BAR, 99, { y: 772, size: 84, cls: 'c b' })}</div>` + flash(t, DROP + BAR, .22, .3)
+  } else if (inside(3, 7)) {
+    const a = at(3); sky = room(t, 1)
+    behind = big(L('直接改', 'EDIT'), t, a + .7)
+    await perform(t, screen, floor, VIEW, [[a, 900, 0, -1400, 10, -70, 6, 1, 533, 360], [a + 1.1, 0, -50, 0, 7, 17, -1, 1.12, 533, 360], [a + 3.0, 0, -50, 60, 5, 12, 0, 1.16, 533, 350], [a + 4.0, 370, -20, 60, 3, -17, 0, 1.3, 400, 300], [a + 6.3, 375, -20, 110, 3, -11, 0, 1.33, 400, 300], [at(7), -1500, 0, 300, 0, -60, 0, 1.4, 400, 285]], cl((t - a - .25) / .2))
+    over = slam(L('直接改', 'Just say it'), t, a, a + .7) + chip(L('第二页换成表格', '“Make page two a table.”'), t, a + .75, a + 2.9) + stat(L('只改第二页', 'Page two only'), L('另外两页，一动不动', 'the other two stay put'), t, a + 3.7, a + 6.2, 84, 380, 116)
+  } else if (inside(7, 12)) {
+    const a = at(7), hit = a + 1.0; sky = room(t, 1); over = flash(t, a, .3, .3)
+    behind = big(L('随时打断', 'INTERRUPT'), t, a + 2.2)
+    await perform(t, screen, floor, VIEW, [[a, 0, -900, -500, -40, 0, 0, 1, 533, 330], [a + .9, 0, -120, 0, 9, -14, 0, 1.0, 533, 360], [a + 2.6, 0, -120, 60, 7, -9, 0, 1.04, 560, 350], [a + 3.5, 655, -90, 20, 3, -15, 0, 1.06, 790, 340], [a + 8.1, 665, -90, 50, 3, -8, 0, 1.07, 790, 340], [at(12), 0, 1200, 300, 40, 19, 0, 1.3, 800, 300]], cl((t - a) / .2), { dim: cl((t - hit + .06) / .1) * (1 - cl((t - hit - .95) / .3)) })
+    const q = 1 - cl((t - at(12) + .3) / .3)
+    over += `<div style="position:absolute;left:0;right:0;top:770px;height:310px;background:linear-gradient(transparent,rgba(2,5,12,.93) 45%);opacity:${q}"></div>` + lanes(t, a, q)
+    over += slam(L('随时打断', 'Interrupt it'), t, hit, hit + .95, { y: 330 }) + stat(L('0.2 秒', '0.2 s'), L('它的声音就让开了', 'and it gives way'), t, a + 3.2, a + 7.9, 84, 300, 190)
+  } else if (inside(12, 16.5)) {
+    const a = at(12), peel = io((t - a - 4.5) / 1.0); sky = room(t, 1); over = flash(t, a, .3, .3)
+    behind = big(L('随处核对', 'VERIFY'), t, a + .75)
+    await perform(t, wide, wideFloor, [0, 0, 1280, 720], [[a, -1300, 0, -900, 6, 74, 0, .95, 640, 360], [a + 1.0, 0, -40, 0, 7, -15, 0, .98, 640, 360], [a + 4.2, 0, -40, 60, 5, -9, 0, 1.02, 660, 370], [a + 5.6, 420, -10, 200, 3, -17, 0, 1.62, 1024, 355], [a + 7.2, 420, -10, 250, 3, -10, 0, 1.66, 1024, 355], [at(16.5), 420, -10, 2100, 0, 0, 0, 1.8, 1027, 322]], cl((t - a - .2) / .2) * (1 - cl((t - at(16.5) + .16) / .16)), { clip: peel > 0 ? `inset(${19.6 * peel}% ${1.3 * peel}% ${18.4 * peel}% ${61.6 * peel}% round 26px)` : '' })
+    over += slam(L('随处核对', 'Fact-check anywhere'), t, a, a + .75, { size: EN ? 150 : 230 }) + chip(L('帮我核对一下选中的这句', '“Check the sentence I selected.”'), t, a + .8, a + 4.0)
+    over += stat('86.4%', L('你写的 92%，和原文件第 8 行对不上', 'You wrote 92%. Row 8 disagrees.'), t, a + 6.0, a + 7.45, 84, 360, 230)
+  } else if (inside(16.5, 21)) {
+    const a = at(16.5); sky = room(t, .8); over = flash(t, a, .3, .3)
+    behind = big(L('接着昨天', 'RESUME'), t, a + .75)
+    await perform(t, screen, floor, VIEW, [[a, 0, 0, -2600, 0, 0, 0, 1, 533, 360], [a + 1.0, 0, -50, 0, 8, 15, 0, 1.12, 533, 360], [a + 2.9, 0, -50, 40, 6, 10, 0, 1.14, 533, 360], [a + 4.4, 390, -10, 60, 5, -18, 0, 1.3, 390, 290], [a + 7.2, 395, -10, 110, 4, -11, 0, 1.33, 390, 290], [at(21), 1700, -10, 200, 5, 50, 0, 1.4, 390, 262]], cl((t - a - .15) / .2), { dim: 1 - cl((t - a - .75) / .3) })
+    over += slam(L('接着昨天', 'Pick up yesterday'), t, a, a + .75, { size: EN ? 160 : 230 }) + chip(L('和昨天那版比一下', '“Compare it with yesterday&#39;s.”'), t, a + .8, a + 2.8) + stat(L('两处变化', '2 changes'), L('隔了一夜，它替你盯着', 'It kept watch overnight'), t, a + 4.1, a + 7.1, 84, 380, 140)
+  } else if (inside(21, 23)) {
+    const a = at(21); sky = room(t, 1); over = flash(t, a, .35, .35)
+    for (let i = 0; i < 3; i++) {
+      await paint(decks[i].cv, '../../../build/ppt.png', [[65, 11, 560, 315], [653, 11, 560, 315], [65, 338, 560, 315]][i])
+      const k = back((t - a - .1 - i * .11) / .7), e = inn((t - at(23) + .35) / .35)
+      put(decks[i], `translate3d(${(i - 1) * 590 + (1 - k) * 700}px,${-110 + (1 - k) * 500 + Math.sin(t * 1.5 + i) * 8 - e * 900}px,${(1 - k) * -900 + (i === 1 ? 130 : 0)}px) rotateX(8deg) rotateY(${mix(-80, (1 - i) * 24 + (t - a) * 3, k)}deg)`, cl((t - a - i * .11) / .15))
+      decks[i].style.boxShadow = '0 0 0 2px rgba(255,190,160,.5),0 0 100px rgba(255,110,60,.35),0 50px 90px rgba(0,0,0,.6)'
+    }
+    over += slam(L('导出，就是可编辑的 PPT', 'Exports as an editable PPT'), t, a + .43, at(23) - .25, { y: 800, size: EN ? 104 : 116 })
+  } else if (inside(23, 26)) {
+    // Every screen here is a recording, all playing at once.
+    const a = at(23), k = (t - a) / (BAR * 3); sky = room(t, .9); over = flash(t, a, .35, .35)
+    const src = [['32-report', 8], ['28-talk', 9], ['34-next-day', 9.5], ['32-report', 26], ['34-next-day', 34], ['28-talk', 26], ['32-report', 40], ['28-talk', 53], ['34-next-day', 53], ['32-report', 62], ['34-next-day', 68], ['28-talk', 38], ['32-report', 34], ['34-next-day', 24], ['28-talk', 20]]
+    await Promise.all(src.map(([n, s], i) => paint(wall[i].cv, frameAt(n, s + Math.floor((t - a) * 15) / 15), VIEW)))
+    wall.forEach((n, i) => {
+      const c = i % 5 - 2, r = Math.floor(i / 5) - 1, ang = c * 25 + mix(26, -26, k), R = 1650, x = Math.sin(ang * Math.PI / 180) * R, z = R - Math.cos(ang * Math.PI / 180) * R, p = back((t - a - (Math.abs(c) + r + 1) * .05) / .5)
+      put(n, `translate3d(${x}px,${r * 470 - 20 + (1 - p) * 300}px,${z * 1.0 - 760 + io(k) * 520}px) rotateY(${-ang}deg) scale(${p})`, cl((t - a) / .15) * (1 - inn((t - at(26) + .3) / .3))); n.style.boxShadow = '0 0 0 2px rgba(130,180,255,.3),0 0 60px rgba(40,125,255,.35)'
+    })
+    over += `<div style="position:absolute;inset:0;background:radial-gradient(900px 360px at 50% 48%,rgba(2,5,14,.93),rgba(2,5,14,.35) 75%,transparent)"></div>` + slam(L('全程，只用说', 'All of it, by voice'), t, a + BAR / 2, at(26) - .3, { y: 420, size: EN ? 160 : 210 })
+  } else if (inside(26, 34)) {
+    await stack(t, at(26)); sky = room(t, .55); over = flash(t, at(26), .35, .4) + labels(t, at(26))
+  } else if (inside(34, 39)) {
+    const a = at(34), step = [a, a + BAR, a + BAR * 2.4, a + BAR * 3.9]; sky = room(t, 1)
+    step.forEach(s => { over += flash(t, s, .4, .3) })
+    const big3 = (v, note, s, e, old) => t < s || t >= e ? '' : slam(v, t, s, e, { y: 270, size: 380, fly: false, cls: 'c b' }) + T(note, null, 748, 66, out((t - s - .2) / .3), 'font-weight:700;letter-spacing:0', 'c g') + (old ? `<div class="t c" style="top:186px;font-size:76px;color:#8294b3;opacity:${out((t - s) / .2)}"><span style="position:relative">${old}<i style="position:absolute;left:-10px;top:48px;height:8px;border-radius:4px;background:#ff8a4c;width:${(cl((t - s - .25) / .25) * 108).toFixed(1)}%"></i></span></div>` : '')
+    over += slam(L('只用 CPU', 'CPU only'), t, step[0], step[1] - .06, { y: 340, size: 300, fly: false })
+    over += big3('0.6 GB', L('理解模型私有内存', 'private memory for the model'), step[1], step[2], '2.3 GB') + big3(L('1.8 秒', '1.8 s'), L('第一句话的等待，最慢情况', 'worst-case first reply'), step[2], step[3], L('18 秒', '18 s')) + big3('28 / 30', L('没教过的说法，选对操作', 'unseen phrasings understood'), step[3], at(39))
+  } else {
+    const a = at(39); sky = room(t, 1); over = flash(t, a, .8, .7)
+    over += `<div style="position:absolute;inset:0;transform:scale(${1 + (t - a) * .008})"><div style="position:absolute;left:0;width:1920px;top:96px;text-align:center">${mark(260, t, a)}</div>${slam(L('灵犀 OS', 'MindLoom OS'), t, a + .3, 999, { y: 380, size: 190 })}${slam(L('跟电脑，说事情就好', 'Just tell your computer.'), t, a + BAR, 999, { y: 640, size: 104, cls: 'c b' })}</div>`
+    over += T(L('Apache-2.0 开源', 'Open source, Apache-2.0'), null, 836, 40, cl((t - a - BAR * 1.6) / .4), 'font-weight:500;letter-spacing:.02em;color:#c4d4ec', 'c') + T(L('产品画面为真实运行录制，等待有剪辑。示例数据，人声为合成。', 'Real recordings with waits trimmed. Sample data, synthetic voices.'), null, 1000, 24, cl((t - a - BAR * 1.8) / .4) * .8, 'font-weight:400;letter-spacing:0;color:#8294b3', 'c')
+    over += `<div style="position:absolute;inset:0;background:#000;opacity:${cl((t - A.length + .7) / .65)}"></div>`
+  }
+  $('sky').innerHTML = sky; $('back').innerHTML = behind; $('over').innerHTML = over
+}
+const big = (text, t, a) => t < a ? '' : T(text, null, 30, EN ? 330 : 470, cl((t - a) / .4) * .13, `transform:translateX(${(90 - (t - a) * 34).toFixed(1)}px) scale(1.06);letter-spacing:.02em`, 'c g')
+
+// Both voices of the real conversation, on one clock.
+function lanes(t, a, o) {
+  const n = 150, w = 1660, span = 8.57, bars = (name, c, up) => [...Array(n)].map((_, i) => { const at = a + i / n * span, on = at <= t; return `<i style="position:absolute;left:${130 + i * w / n}px;${up ? 'bottom:158px' : 'top:926px'};width:7px;border-radius:4px;background:${c};opacity:${on ? 1 : .18};height:${(on ? 4 + 92 * cl(env(name, at)) : 4).toFixed(1)}px"></i>` }).join('')
+  const x = 130 + w * (1.0 / span)
+  return `<div style="position:absolute;inset:0;opacity:${o}">${bars('autos', '#58a0ff', true)}${bars('you', '#fff', false)}<div style="position:absolute;left:${130 + w * cl((t - a) / span)}px;top:826px;width:3px;height:196px;background:#fff;box-shadow:0 0 22px 4px #58a0ff"></div>${t > a + 1 ? `<div style="position:absolute;left:${x}px;top:826px;width:4px;height:196px;background:#ffb13d;box-shadow:0 0 26px 4px rgba(255,170,50,.8)"></div>` : ''}${T(L('系统', 'OS'), 40, 866, 32, 1, 'color:#8fc0ff;letter-spacing:0', '')}${T(L('你', 'You'), 40, 930, 32, 1, 'letter-spacing:0', '')}</div>`
+}
+
+// The four runtimes as real pieces of the product, stacked on what the system keeps for itself.
+const LAYER = [['意图', 'Intent', '边听，边理解', 'understands as you speak', '32-report', 33, [962, 12, 306, 116]], ['内容', 'Content', '提前读透资料', 'reads your files first', '28-talk', 26, [236, 360, 684, 216]], ['执行', 'Action', '等你点头才动手', 'acts when you say yes', '34-next-day', 13, [942, 222, 322, 172]], ['界面', 'Interface', '按任务现场组装', 'assembled for the task', '32-report', 24, [243.5, 70, 667, 376]]]
+const CUE = [.25, 2.35, 4.95, 7.4, 10.1]
+async function stack(t, a) {
+  const open = back((t - a) / .9), n = CUE.filter(c => t >= a + c).length - 1, end = inn((t - a - BAR * 8 + .4) / .4), turn = -34 + (t - a) * 1.5
+  const tf = (z, x = 0) => `translate3d(${-395 + x}px,${mix(900, 300, open) + end * 200}px,-160px) rotateX(56deg) rotateZ(${turn}deg) translateZ(${z}px)`
+  const glow = n === 4 ? 1 : 0
+  put(base, tf(-90), open * (1 - end)); base.style.boxShadow = glow ? `0 0 ${140 + env('kick', t) * 90}px rgba(40,130,255,.95)` : '0 0 40px rgba(40,130,255,.35)'; base.style.filter = glow ? 'none' : 'brightness(.5)'
+  for (let i = 0; i < 4; i++) {
+    const [, , , , take, s, v] = LAYER[i], p = planes[i], lit = i === n, k = lit ? out((t - a - CUE[i]) / .4) : i === n - 1 ? 1 - out((t - a - CUE[n]) / .4) : 0
+    const h = Math.min(252, 712 * v[3] / v[2]), w = h * v[2] / v[3]; if (!p.cv.dataset.k) { p.cv.width = w * 2; p.cv.height = h * 2; p.cv.style.cssText += `;left:${(756 - w) / 2}px;top:${(296 - h) / 2}px;width:${w}px;height:${h}px` }
+    await paint(p.cv, frameAt(take, s), v)
+    put(p, tf((3 - i) * 205 * open + 60 + end * (3 - i) * 300, k * 0) + ` translate3d(${k * 60}px,${k * 60}px,${k * 34}px)`, open * (1 - end), n === 4 || lit ? 'none' : `brightness(${mix(.55, 1, k)})`)
+    p.style.borderColor = lit || n === 4 ? '#8fc0ff' : '#2d4f86'; p.style.boxShadow = lit ? `0 0 ${110 + env('kick', t) * 60}px rgba(50,140,255,.8)` : '0 30px 60px rgba(0,0,0,.5)'
+  }
+}
+function labels(t, a) {
+  const e = 1 - cl((t - a - BAR * 8 + .35) / .25); let s = ''
+  const row = (zh, en, i) => { const k = out((t - a - CUE[i]) / .35), gone = 1 - cl((t - a - (CUE[i + 1] || 99)) / .2); return k * gone < .01 ? '' : T(L(zh[0], en[0]), 1130, 330, EN ? 170 : 230, k * gone * e, `transform:translateX(${(1 - k) * 160}px);filter:blur(${((1 - k) * 14).toFixed(1)}px)`, 'g') + T(L(zh[1], en[1]), 1140, EN ? 560 : 620, EN ? 46 : 64, k * gone * e, `transform:translateX(${(1 - k) * 260}px);font-weight:700;letter-spacing:0`, 'b') }
+  LAYER.forEach(([z, n, d, m], i) => { s += row([z, d], [n, m], i) })
+  s += row(['系统掌管', '授权 · 来源 · 确认 · 撤销'], ['You keep it', 'grants · sources · consent · undo'], 4).replaceAll(`font-size:${EN ? 170 : 230}px`, `font-size:${EN ? 124 : 160}px`)
+  s = s.replace(/top:(560|620)px;font-size:(46|64)px([^>]*>)(授权|grants)/, `top:560px;font-size:${EN ? 40 : 52}px$3$4`)
+  return s + LAYER.map(([z, n], i) => T(L(z, n), 1140 + i * (EN ? 185 : 150), 800, 36, e * (t > a + CUE[i] ? 1 : .3), `font-weight:700;letter-spacing:0;color:${t > a + CUE[i] ? '#8fc0ff' : '#7185a8'}`, '')).join('')
+}
+window.begin = async data => { A = data; await document.fonts.load('900 100px N', '灵'); await document.fonts.load('700 100px N', '灵'); await document.fonts.ready }
+window.draw = draw
+</script>
