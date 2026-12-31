@@ -5,7 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {urgent} from './urgent.js';
 import {WorkspaceError} from './workspace.js';
-import {accept, REWRITE, situation, SYSTEM} from './intent-ops.js';
+import {accept, REWRITE, settle, situation, SYSTEM} from './intent-ops.js';
 import {canSeal, seal, unseal} from './secret.js';
 
 const check = (ok, message) => { if (!ok) throw new WorkspaceError(message); };
@@ -134,6 +134,81 @@ export class MiniCpmMind extends ApiMind {
   rewrite(user) { return this.#ask(REWRITE, user, 160); }
 }
 
+// ---- MiniCPM-o 5.5 through llama-omni-server. It listens to the sound itself, keeps listening while tools run, and
+// decides when the person has finished. It is given one tool, whose argument is a line in the same language every
+// other model speaks here, checked by the same gate. Its own voice stays off: spoken facts come from the files.
+const TOOL = {type: 'function', function: {name: 'act', description: '把用户刚说完的一句话变成一行操作。每句话只调用一次；附和、停顿和自言自语不要调用。',
+  parameters: {type: 'object', properties: {operation: {type: 'string', description: '按系统说明写的一行操作'}, said: {type: 'string', description: '用户的原话'}}, required: ['operation', 'said']}}};
+const UNIT = 16_000;
+export class OmniMind extends ApiMind {
+  hears = true; #socket = null; #open = null; #left = new Float32Array(0); #calls = []; #waiting = []; #unit = 0; #told = ''; #idle;
+  constructor(options) { super(options); this.Socket = options.socket || WebSocket; this.patience = options.patience ?? 4000; }
+  get name() { return this.model || 'MiniCPM-o 5.5'; }
+  #connect() {
+    return this.#open ??= new Promise((resolve, reject) => {
+      const socket = this.#socket = new this.Socket(`${this.url.replace(/^http/, 'ws')}/backend`), timer = setTimeout(() => fail('模型服务超时'), 20_000);
+      const fail = words => { clearTimeout(timer); if (this.#socket === socket) this.#drop(new Error(words)); reject(new Error(words)); };
+      socket.onopen = () => socket.send(JSON.stringify({type: 'session.init', payload: {mode: 'full_duplex', fc_duplex: true, input_mode: 'audio', generate_audio: false, config: {decode_mode: 'greedy', decoding_policy: 'constrained_decoding'},
+        system: {segments: [{kind: 'text', text: SYSTEM}], tools: [TOOL]}}}));
+      socket.onerror = () => fail('连不上模型服务');
+      socket.onclose = () => fail('模型服务断开了连接');
+      socket.onmessage = ({data}) => {
+        let event;
+        try { event = JSON.parse(data); } catch { return fail('模型服务返回了无法识别的内容'); }
+        if (event.type === 'session.created') { clearTimeout(timer); resolve(socket); }
+        else if (event.type === 'session.closed') fail(`模型服务：${String(event.reason || '已结束').slice(0, 60)}`);
+        else if (event.type === 'response.tool_call.done') this.#called(event);
+      };
+    });
+  }
+  #drop(error) { const socket = this.#socket; this.#socket = this.#open = null; this.#left = new Float32Array(0); this.#told = ''; for (const w of this.#waiting.splice(0)) w.reject(error); try { socket?.close(); } catch { /* already closed */ } }
+  #called({call = {}, tool_call_id: outer}) {
+    const id = call.id || call.tool_call_id || outer, body = call.function || call;
+    let args = body.arguments ?? body.args ?? {};
+    try { if (typeof args === 'string') args = JSON.parse(args); } catch { args = {}; }
+    // The result says only that it was received. What the person sees and hears comes from this system.
+    if (id) this.#socket?.send(JSON.stringify({type: 'input.tool_result', tool_call_id: id, content: {status: 'ok'}}));
+    if (body.name !== 'act' || typeof args.operation !== 'string') return;
+    const text = args.operation.slice(0, 400), waiting = this.#waiting.shift();
+    if (waiting) waiting.resolve(text); else this.#calls = [...this.#calls, {text, at: performance.now()}].slice(-4);
+  }
+  // Sound arrives in pieces of any size and leaves in units of exactly one second.
+  hear(bytes, scene = '') {
+    clearTimeout(this.#idle);
+    this.#idle = setTimeout(() => this.close(), 60_000).unref?.();
+    const pcm = new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)), joined = new Float32Array(this.#left.length + pcm.length);
+    joined.set(this.#left);
+    for (let i = 0; i < pcm.length; i++) joined[this.#left.length + i] = pcm[i] / 32768;
+    let at = 0;
+    for (; joined.length - at >= UNIT; at += UNIT) this.#push(joined.slice(at, at + UNIT), scene);
+    this.#left = joined.slice(at);
+  }
+  #push(unit, scene) {
+    const n = this.#unit++;
+    void this.#connect().then(socket => {
+      if (scene && scene !== this.#told) { this.#told = scene; socket.send(JSON.stringify({type: 'input.standalone_event', event_id: `screen_${n}`, content: scene})); }
+      socket.send(JSON.stringify({type: 'input.append', input: {input_id: `unit_${n}`, audio: Buffer.from(unit.buffer).toString('base64')}}));
+    }).catch(() => {});
+  }
+  // The person has stopped. A second of quiet lets the model be sure, then its call is the plan.
+  plan(user, {signal} = {}) {
+    const early = this.#calls.filter(c => performance.now() - c.at < 8000).pop();
+    this.#calls = [];
+    if (early) return Promise.resolve(early.text);
+    if (!this.#open) return Promise.reject(new Error('全双工模型没有听到声音')); // typed: another model reads it
+    this.#push(Float32Array.from({length: UNIT}, (_, i) => this.#left[i] || 0), '');
+    this.#left = new Float32Array(0);
+    return new Promise((resolve, reject) => {
+      const entry = {resolve: v => { clearTimeout(timer); resolve(v); }, reject: e => { clearTimeout(timer); reject(e); }}, leave = words => { this.#waiting = this.#waiting.filter(w => w !== entry); entry.reject(new Error(words)); };
+      const timer = setTimeout(() => leave('全双工模型没有给出操作'), this.patience);
+      signal?.addEventListener('abort', () => leave('已取消'), {once: true});
+      this.#waiting.push(entry);
+    });
+  }
+  rewrite() { return Promise.reject(new Error('改写由本机模型完成')); }
+  close() { clearTimeout(this.#idle); if (this.#open) this.#drop(new Error('已停止')); }
+}
+
 function address(value) {
   let url;
   try { url = new URL(String(value).trim()); } catch { throw new WorkspaceError('请填写完整的服务地址'); }
@@ -152,13 +227,14 @@ export class Mind {
     try { if (this.file) this.#settings = {...this.#settings, ...JSON.parse(fs.readFileSync(this.file, 'utf8'))}; } catch { /* first run */ }
     if (this.#settings.sealed) this.#key = unseal(this.#settings.sealed);
     else if (env.AUTOS_MODEL_URL && env.AUTOS_MODEL_NAME) {
-      this.#settings = {mode: 'api', kind: env.AUTOS_MODEL_KIND === 'minicpm-o' ? 'minicpm-o' : 'openai', url: address(env.AUTOS_MODEL_URL), model: env.AUTOS_MODEL_NAME};
+      this.#settings = {mode: 'api', kind: ['minicpm-o', 'minicpm-o5'].includes(env.AUTOS_MODEL_KIND) ? env.AUTOS_MODEL_KIND : 'openai', url: address(env.AUTOS_MODEL_URL), model: env.AUTOS_MODEL_NAME};
       this.#key = env.AUTOS_MODEL_KEY || '';
     }
     this.#connect();
   }
   #connect() {
-    const {mode, kind, url, model} = this.#settings, Remote = kind === 'minicpm-o' ? MiniCpmMind : ApiMind;
+    const {mode, kind, url, model} = this.#settings, Remote = {'minicpm-o': MiniCpmMind, 'minicpm-o5': OmniMind}[kind] || ApiMind;
+    this.api?.close();
     this.api = mode === 'api' && url ? new Remote({url, model, key: this.#key, ...this.send ? {fetch: this.send} : {}, socket: this.socket}) : null;
     this.#flight = null;
     this.#known.clear();
@@ -170,13 +246,19 @@ export class Mind {
     return {mode, kind, url, model, keySaved: !!this.#key, canSeal, local: this.local?.name || null, name: this.active?.name || null,
       remote: !!this.active?.remote, ready: this.ready, crowded: !!this.active?.crowded, error: this.error, last: this.last};
   }
-  async warm() { const active = this.active; if (active) await active.warm(); return this.ready; }
+  async warm() {
+    const active = this.active;
+    if (active?.hears) void this.local?.warm(); // it answers what is typed, and whatever the listener misses
+    if (active) await active.warm();
+    return this.ready;
+  }
+  hear(bytes, view) { if (this.active?.hears) this.active.hear(bytes, situation(view, '').replace(/\n用户: $/, '')); }
   configure({mode, kind = 'openai', url, model, key}) {
     check(['local', 'api', 'off'].includes(mode), '请选择理解模型');
     if (mode === 'api') {
-      check(['openai', 'minicpm-o'].includes(kind), '不支持这种接口');
+      check(['openai', 'minicpm-o', 'minicpm-o5'].includes(kind), '不支持这种接口');
       const next = address(url);
-      check(typeof model === 'string' && (kind === 'minicpm-o' || model.trim()) && model.length <= 120 && !/\p{Cc}/u.test(model), '请填写模型名称');
+      check(typeof model === 'string' && (kind.startsWith('minicpm-o') || model.trim()) && model.length <= 120 && !/\p{Cc}/u.test(model), '请填写模型名称');
       check(key === undefined || typeof key === 'string' && key.length <= 4000 && !/[\s\p{Cc}]/u.test(key), '密钥格式无效');
       // A saved key is never carried over to a different service.
       if (key !== undefined) this.#key = key;
@@ -200,6 +282,7 @@ export class Mind {
     return this.status();
   }
   async test() {
+    if (this.active?.hears) { this.active.hear(new Uint8Array(UNIT * 2)); await this.active.plan('').catch(error => check(/没有给出操作/.test(error.message), error.message)); return {...this.status(), sample: null}; }
     const plan = await this.plan({projects: ['示例']}, '示例项目怎么样了');
     check(plan, this.error || '模型没有给出可用的操作');
     return {...this.status(), sample: plan};
@@ -232,7 +315,7 @@ export class Mind {
         const names = view.projects || [], ops = accept(await mind.plan(situation(view, said), {names, most: COMPOUND.test(said) ? 2 : 1, signal}), names);
         if (!ops) { this.error = '模型给出的操作不合规，没有执行'; continue; }
         if (mind === this.active) this.error = '';
-        return this.last = {ops, by: mind.name, remote: mind.remote, ms: Math.round(performance.now() - began)};
+        return this.last = {ops: settle(ops, said, view), by: mind.name, remote: mind.remote, ms: Math.round(performance.now() - began)};
       } catch (error) {
         if (signal.aborted) return null;
         this.error = error.name === 'TimeoutError' ? '模型服务超时' : error.cause ? '连不上模型服务' : error.message;
@@ -244,21 +327,21 @@ export class Mind {
     if (!this.ready) return null;
     const brief = /短|精简|简洁|简单|啰嗦|太长/.test(how), limit = brief ? `，${Math.max(10, Math.round(sentence.length * .55))} 字以内` : '';
     try {
-      const text = (await this.active.rewrite(`要求: ${how || '更短'}${limit}\n原句: ${sentence}`)).replace(/<think>[\s\S]*?<\/think>/g, '').trim().split(/\n/)[0]
+      const text = (await (this.active.hears ? this.local : this.active).rewrite(`要求: ${how || '更短'}${limit}\n原句: ${sentence}`)).replace(/<think>[\s\S]*?<\/think>/g, '').trim().split(/\n/)[0]
         .replace(/^(?:改写后|改好的句子|原句)?[：:]?\s*[“"「]?/, '').replace(/[”"」]$/, '').trim();
       return faithful(sentence, text, how) ? text : null;
     } catch (error) { this.error = error.message; return null; }
   }
-  close() { this.local?.close(); }
+  close() { this.api?.close(); this.local?.close(); }
 }
 
 // A rewritten sentence may lose detail. It may not gain a figure, turn a rise into a fall, or invent a cause.
 const CLAIMS = [/升|涨|增|提高|提升|上扬|改善/, /降|跌|减|回落|下滑|恶化/, /最高|峰值|顶/, /最低|谷底/, /因为|由于|导致|因此|所以|得益/, /将会?|预计|有望|即将/, /不|没|未|无/];
-const figures = text => new Set([...text.matchAll(/\d+(?:\.\d+)?/g)].map(([n]) => String(Number(n))));
+export const figures = text => new Set([...text.matchAll(/\d+(?:\.\d+)?/g)].map(([n]) => String(Number(n))));
 const spoken = text => new Set([...text.matchAll(/[二三四五六七八九十百千万两]+(?=[月日倍个成页次]|百分)/g)].map(([n]) => n));
 const WORD = {一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 十一: 11, 十二: 12};
 // What each figure is said to be: which way it moved, and in which month.
-function bound(text) {
+export function bound(text) {
   return text.split(/[，。；,;]/).flatMap(clause => {
     const months = [...clause.matchAll(/(\d{1,2}|[一二三四五六七八九十]{1,2})\s*月/g)].map(([, m]) => Number(m) || WORD[m]);
     let from = 0;

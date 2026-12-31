@@ -58,7 +58,7 @@ function stage(spec, draft = false) {
   if (!spec) return;
   $('intro')?.remove();
   $('surface').hidden = thread.hidden = false;
-  if (!draft) committed = spec;
+  if (!draft) { committed = spec; drafting = false; }
   surface.render(spec, draft);
   surface.mark('data-pointed', point);
 }
@@ -252,7 +252,7 @@ function show(answer) {
   thread.append(block);
   stage(answer.surface);
   if (answer.proposal) thread.append(proposal(answer.proposal));
-  if (answer.file) thread.append(fileCard());
+  if (answer.file) thread.append(fileCard(answer.file === 'word' ? 'Word' : 'PPT'));
   if (answer.paused) paused = {answer: {say: answer.paused.map(text => ({text}))}, index: 0};
   suggest(answer);
   follow();
@@ -267,16 +267,16 @@ function suggest({choose = [], next = []}) {
   thread.append(row);
 }
 // A file leaves the system only by hand. Speech gets everything ready up to the key.
-function fileCard() {
-  const node = el('div', '', 'proposal file'), title = el('small', 'PPT · 等你按一下'), row = el('div', '', 'row');
-  const save = button('导出 PPT　↵', async () => {
+function fileCard(kind) {
+  const node = el('div', '', 'proposal file'), title = el('small', `${kind} · 等你按一下`), row = el('div', '', 'row');
+  const save = button(`导出 ${kind}　↵`, async () => {
     save.disabled = true;
     try {
       const res = await fetch('/api/report', {method: 'POST', headers: headers('application/json'), body: '{}'});
       if (!res.ok) throw new Error((await res.json()).error);
       const link = el('a');
       link.href = URL.createObjectURL(await res.blob());
-      link.download = `${$('surface').querySelector('h1')?.textContent || 'MindLoom'}.pptx`;
+      link.download = `${$('surface').querySelector('h1')?.textContent || 'MindLoom'}.${kind === 'Word' ? 'docx' : 'pptx'}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
       title.textContent = '已导出';
@@ -285,7 +285,7 @@ function fileCard() {
     } catch (error) { title.textContent = error.message; save.disabled = false; }
   }, 'primary');
   row.append(save);
-  node.append(title, el('pre', '图表和表格都可以在 PowerPoint 里继续编辑，每页附带来源行号。'), row);
+  node.append(title, el('pre', kind === 'Word' ? '可以在 Word 里继续编辑，文末附每一句的来源和行号。' : '图表和表格都可以在 PowerPoint 里继续编辑，每页附带来源行号。'), row);
   queueMicrotask(() => save.focus());
   return node;
 }
@@ -316,6 +316,10 @@ async function change({kind, text, ref, id, draft}) {
     return {done: '已收回授权', say: [`收回了。${stopped ? `依赖它的 ${stopped} 个进程已停止，` : ''}${ended ? `${ended} 项持续关注已结束，` : ''}相关画面也撤下了。`],
       undo: async () => '重新授权会放开访问，需要你到控制中心动手操作。'};
   }
+  if (kind === 'habit' || kind === 'learn') {
+    const {habits} = await post('/api/habits', kind === 'habit' ? {action: 'rule', text} : {action: 'style', id});
+    return {done: '已记住', say: ['记住了，下次就这样办。在控制中心可以查看和删除。'], undo: async () => { await post('/api/habits', {action: 'forget', id: habits[0].id}); return '忘掉了。'; }};
+  }
   if (kind === 'clip') await api({action: 'keep', ref});
   const {version, choices, cards} = await post('/api/board'), had = new Set(cards.map(c => c.id));
   let next;
@@ -337,7 +341,7 @@ async function change({kind, text, ref, id, draft}) {
   }};
 }
 function proposal(item) {
-  const node = el('div', '', 'proposal'), row = el('div', '', 'row'), title = el('small', {note: '笔记草稿', clip: '引用片段', surface: '保存画面', goal: '持续关注', approve: '复核结果', revoke: '收回授权'}[item.kind] + ' · 等你确认');
+  const node = el('div', '', 'proposal'), row = el('div', '', 'row'), title = el('small', {note: '笔记草稿', clip: '引用片段', surface: '保存画面', goal: '持续关注', approve: '复核结果', revoke: '收回授权', habit: '记住习惯', learn: '学习写法'}[item.kind] + ' · 等你确认');
   const accept = async () => {
     if (card !== own) return null;
     card = null;
@@ -348,7 +352,7 @@ function proposal(item) {
       title.textContent = result.done;
       lastUndo = result.undo ? async () => { const said = await result.undo(); node.classList.remove('done'); title.textContent = said; return said; } : null;
       return result.say;
-    } catch (error) { title.textContent = '没有完成'; return [error.message]; }
+    } catch (error) { title.textContent = `没有完成：${error.message}`; return [error.message]; }
   };
   const drop = () => { if (card === own) card = null; row.remove(); title.textContent = '已放弃'; };
   const own = {accept, drop};
@@ -374,6 +378,7 @@ async function settleChange({confirm, cancel, undo, say}) {
 }
 
 async function submit(raw, prepared) {
+  spokeAt = performance.now();
   performance.mark(prepared ? 'talk:prepared' : 'talk:lookup');
   const text = instructionText(raw), ticket = ++turn;
   if (player.active) interrupt();
@@ -386,6 +391,7 @@ async function submit(raw, prepared) {
     if (ticket !== turn) return;
     if (answer.go) return location.assign(answer.go);
     answer.say = await settleChange(answer);
+    if (answer.work) { worksVersion = -1; void works_(); }
     // The words were already synthesised while the person was speaking.
     if (prepared?.voice && prepared.say[0].text === answer.say[0]?.text) answer.voice = prepared.voice;
     unstage();
@@ -400,6 +406,41 @@ async function selection({understood}) {
   const text = await pill.selection().catch(() => '');
   if (!text) return {say: [{text: '没有读到选中的文字。请先选中，再说一次。'}]};
   return {...(await api({action: 'check', text: text.slice(0, 4000)})).answer, understood};
+}
+
+// ---- work that goes on beside the conversation. It is shown while it runs and speaks up only in a gap.
+let spokeAt = 0, drafting = false, worksTimer, worksVersion = -1;
+const GAP = 1200;
+function strip(works) {
+  const host = $('works'), live = works.filter(w => w.active);
+  host.hidden = !live.length;
+  document.body.toggleAttribute('data-working', live.length > 0);
+  host.replaceChildren(...live.map(work => {
+    const card = el('div', '', 'work'), step = work.steps.at(-1), rail = el('ol');
+    for (const s of work.steps) { const item = el('li', s.name); if (s.done) item.dataset.done = ''; if (s.detail) item.append(el('small', s.detail)); rail.append(item); }
+    if (!step) rail.append(el('li', '排队中'));
+    card.append(el('strong', work.changes.length ? `${work.goal}（${work.changes.at(-1)}）` : work.goal), button('停下', async () => { await api({action: 'halt', id: work.id}).catch(() => {}); if (drafting) { drafting = false; $('surface').replaceChildren(); } void works_(); }), rail);
+    return card;
+  }));
+}
+// With nothing else on screen, the page grows sentence by sentence. Something the person is looking at is left alone.
+function sketch(work) {
+  if (!work?.draft.length || committed && !drafting) return;
+  drafting = true;
+  stage({title: work.title || '正在写', blocks: [{id: 'brief', type: 'brief', span: 12, goal: work.goal, changes: work.changes, stale: null, lines: work.draft, writing: true}]}, true);
+}
+async function works_() {
+  clearTimeout(worksTimer);
+  let wait = 15000;
+  try {
+    // A reply is being read, a card waits for a yes, or the person is mid-sentence: the news can wait too.
+    const free = !document.hidden && !player.active && !mic?.talking && !card && !field.value && !$('caption').textContent.startsWith('正在') && performance.now() - spokeAt > GAP;
+    const {works, version, waiting, news} = await api({action: 'work', take: free});
+    if (version !== worksVersion) { worksVersion = version; strip(works); sketch(works.find(w => w.active)); }
+    if (news) { performance.mark('talk:news'); respond(news); }
+    if (works.some(w => w.active) || waiting) wait = 600;
+  } catch { /* the service is restarting */ }
+  worksTimer = setTimeout(works_, wait);
 }
 
 // ---- microphone: stays open while the answer is being read
@@ -461,6 +502,7 @@ function flush(session) {
 const drain = async session => { while (session.queue.length || session.sending) await flush(session); };
 
 function hear(session, {pcm, rms}) {
+  if (session.talking) spokeAt = performance.now();
   orb.style.setProperty('--level', Math.min(1, rms * 9).toFixed(2));
   const event = session.gate.push(rms, 40, player.active);
   if (event === 'start') {
@@ -565,6 +607,7 @@ async function mind(status) {
   if (!status || status.mode === 'off' || !status.name) { badge.textContent = '未启用理解模型 · 只认固定说法'; return; }
   badge.textContent = status.ready ? `${status.name} · ${status.remote ? '外部服务' : '本机'}` : `${status.name} 正在载入`;
   badge.toggleAttribute('data-ready', status.ready);
+  if (state.reader && status.ready) badge.textContent += ` · ${state.reader} 负责阅读`;
   if (status.crowded) badge.textContent = `内存不足，${status.name} 没有载入 · 只认固定说法`;
   if (!status.ready) setTimeout(async () => mind(await fetch('/api/mind').then(r => r.json()).catch(() => null)), 700);
 }
@@ -575,7 +618,13 @@ if (!state.listen) {
 }
 fetch('/api/system').then(res => res.json()).then(({projects = []}) => {
   const [first] = projects;
-  const lines = first ? [`${first}项目怎么样`, `把${first}做成三页汇报`, '接着昨天的'] : ['打开工作画布'];
+  const lines = state.starters?.length ? state.starters : first ? [`${first}项目怎么样`, `把${first}做成三页汇报`, '接着昨天的'] : ['打开工作画布'];
   $('starters')?.replaceChildren(...lines.map(text => button(text, () => submit(text))));
 }).catch(() => {});
+void works_();
+if (location.hash.startsWith('#work=')) {
+  const id = decodeURIComponent(location.hash.slice(6));
+  history.replaceState(null, '', location.pathname);
+  void api({action: 'open-work', id}).then(({answer}) => answer ? respond(answer) : caption('这份结果已经不在了', 4000)).catch(() => {});
+}
 if (location.hash === '#listen') { history.replaceState(null, '', location.pathname); void listen(); }

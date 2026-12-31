@@ -210,3 +210,35 @@ test('only programs in the Start menu open, never a path, a link or an uninstall
   assert.deepEqual(opened, ['x', 'c']);
   assert.equal(when(new Date(2026, 11, 26, 9, 5).getTime(), new Date(2026, 11, 28, 1).getTime()), '前天 9:05');
 });
+
+test('a listening model gets sound in whole seconds and may only answer through the same gate', async () => {
+  const {OmniMind} = await import('../server/mind.js'), sent = [];
+  let reply = 'show 星舟 trend';
+  class Socket {
+    constructor(url) { this.url = url; queueMicrotask(() => this.onopen()); }
+    close() {}
+    send(raw) {
+      const m = JSON.parse(raw);
+      sent.push(m);
+      if (m.type === 'session.init') queueMicrotask(() => this.onmessage({data: JSON.stringify({type: 'session.created', session_id: 's'})}));
+      if (m.type === 'input.append' && sent.filter(x => x.type === 'input.append').length % 2 === 0)
+        queueMicrotask(() => this.onmessage({data: JSON.stringify({type: 'response.tool_call.done', call: {id: 'c1', name: 'act', arguments: JSON.stringify({operation: reply, said: '只看趋势'})}})}));
+    }
+  }
+  const mind = new Mind({env: {}, local: null, socket: Socket});
+  mind.configure({mode: 'api', kind: 'minicpm-o5', url: 'http://127.0.0.1:8080', model: ''});
+  const view = {projects: ['星舟']};
+  for (let i = 0; i < 3; i++) mind.hear(new Uint8Array(12_000), view); // 1.1 seconds, in pieces
+  const plan = await mind.plan(view, '只看星舟趋势');
+  assert.deepEqual(plan.ops, [{do: 'show', project: '星舟', view: 'trend'}]);
+  const init = sent[0].payload, units = sent.filter(m => m.type === 'input.append');
+  assert.ok(init.fc_duplex && init.generate_audio === false && init.system.tools.length === 1);
+  assert.ok(units.every(u => Buffer.from(u.input.audio, 'base64').length === 64_000));
+  assert.deepEqual(sent.find(m => m.type === 'input.tool_result').content, {status: 'ok'});
+  reply = 'delete everything';
+  for (let i = 0; i < 3; i++) mind.hear(new Uint8Array(12_000), view);
+  assert.equal(await mind.plan(view, '另一句话'), null);
+  assert.equal((await mind.plan(view, '打字的话').catch(() => null)), null);
+  mind.close();
+  assert.ok(OmniMind);
+});

@@ -19,6 +19,10 @@ import { Compute } from './compute.js';
 import { Activity } from './activity.js';
 import { Extensions } from './extensions.js';
 import { ClosedLoop } from './closed-loop.js';
+import {Works} from './works.js';
+import {Habits} from './habits.js';
+import {Insight} from './insight.js';
+import {eyesEngine,readerEngine} from './engine.js';
 import { Talk } from './talk.js';
 import { Mind } from './mind.js';
 import { Apps } from './apps.js';
@@ -82,7 +86,7 @@ async function readBody(req) {
 }
 
 export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isolated = false, craft = false,
-  system = false, studio = false, media = studio || system, canvas = media || system, exportDir, webUrls, webFetch, mind = false, apps = false, now } = {}) {
+  system = false, studio = false, media = studio || system, canvas = media || system, exportDir, webUrls, webFetch, mind = false, reader = mind === true, eyes = mind === true, apps = false, now } = {}) {
   const demoMode = demo ?? (process.env.AGENTICOS_SEED_DEMO === '1' || process.argv.includes('--demo'));
   // Product startup never writes demo fixtures into a real workspace.
   // Demo mode is explicit (--demo / AGENTICOS_SEED_DEMO=1) and uses an isolated demo/ namespace.
@@ -168,6 +172,15 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
     }
     return result;
   };
+  if (system && mind) {
+    const docs=()=>[...space.docs.values()].filter(d=>space.catalog.get(d.id)?.allowed);
+    const common={db:space.db,root:space.root,docs};
+    space.habits=new Habits(common);
+    space.works=new Works({...common,engine:reader===true?readerEngine():reader,projects:()=>space.projects||[],habits:space.habits,loop:space.closedLoop,compute:space.compute,
+      settled:async()=>{await space.scanning;}});
+    space.insight=new Insight({...common,engine:space.works.engine,eyes:eyes===true?eyesEngine():eyes,compute:space.compute,works:space.works,
+      poster:item=>space.media.poster(space.mediaFile(item).file,item)});
+  }
   const talk=system?new Talk(space,async intent=>(await contentCommand({action:'ask',intent},'talk')).surface,{board,clock:now,
     mind:mind?(mind===true?new Mind({dir:data===':memory:'?null:data}):mind):null,apps:apps?(apps===true?new Apps():apps):null}):null;
   if (talk?.mind?.local) talk.mind.local.free=()=>{
@@ -276,11 +289,16 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
             void talk.mind.warm();
             return sendJson(res,200,status);
           }
+          if (space.habits && pathname==='/api/habits') {
+            if (req.method==='GET') return sendJson(res,200,{habits:space.habits.list(),reading:space.insight.progress(),reader:space.works.ready?space.works.engine.name:null,eyes:space.insight.eyes?.available?space.insight.eyes.name:null});
+            if (req.method!=='POST') return sendJson(res,405,{error:'Use GET or POST'});
+            return sendJson(res,200,{habits:space.habits.command(await readBody(req)??{})});
+          }
           if (talk && pathname==='/api/report' && req.method==='POST') {
-            const {file,name}=await talk.file();
+            const {file,name,word}=await talk.file();
             control.exports.record('report','downloaded',{pages:talk.dialogue.report()?.pages.length});
-            res.writeHead(200,{'content-type':'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-              'content-disposition':`attachment; filename="MindLoom.pptx"; filename*=UTF-8''${encodeURIComponent(name)}.pptx`,'cache-control':'no-store'});
+            res.writeHead(200,{'content-type':`application/vnd.openxmlformats-officedocument.${word?'wordprocessingml.document':'presentationml.presentation'}`,
+              'content-disposition':`attachment; filename="MindLoom.${word?'docx':'pptx'}"; filename*=UTF-8''${encodeURIComponent(name)}.${word?'docx':'pptx'}`,'cache-control':'no-store'});
             return res.end(file);
           }
           if (talk && pathname==='/api/talk') {
@@ -605,6 +623,15 @@ export function createAppServer({ workspaceDir, dataDir, llmOptions, demo, isola
     server.once('close',()=>editor.close());
     server.once('close',()=>space.close());
     if (talk) server.once('close',()=>talk.close());
+    if (space?.works) {
+      let greeted=false;
+      const pulse=setInterval(()=>{
+        if (space.scanning||!space.version) return;
+        if (!greeted) {greeted=true;space.insight.baseline();space.works.recover();}
+        void space.insight.tick();
+      },2500).unref();
+      server.once('close',()=>{clearInterval(pulse);space.insight.close();space.works.close();});
+    }
   }
   if (tasks) {
     const timer = setInterval(()=>{
@@ -846,7 +873,7 @@ function launch(flags,portOverride) {
   let sampleRoot=path.join(ROOT,sampleDir);
   if (system && examples) {
     sampleRoot=path.join(ROOT,'build',sampleDir);
-    for (const folder of ['examples','canvas-examples','studio-examples','media-examples'])
+    for (const folder of ['examples','canvas-examples','studio-examples','media-examples','reading-examples'])
       fs.cpSync(path.join(ROOT,folder),sampleRoot,{recursive:true,force:false});
   }
   if (studio && examples) {

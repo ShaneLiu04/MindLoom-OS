@@ -76,13 +76,23 @@
             <label><input type="radio" name="mind" value="off"><span><b data-zh="关闭">Off</b><small data-zh="只认固定说法">Fixed phrases only</small></span></label>
           </div>
           <div id="mind-api" hidden>
-            <label><span data-zh="接口">Interface</span><select id="mind-kind"><option value="openai">Chat Completions</option><option value="minicpm-o">MiniCPM-o Realtime</option></select></label>
+            <label><span data-zh="接口">Interface</span><select id="mind-kind"><option value="openai">Chat Completions</option><option value="minicpm-o">MiniCPM-o 4.5 Realtime</option><option value="minicpm-o5">MiniCPM-o 5.5 全双工</option></select></label>
             <label><span data-zh="地址">Address</span><input id="mind-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/v1"></label>
             <label><span data-zh="模型">Model</span><input id="mind-model" maxlength="120" autocomplete="off" spellcheck="false"></label>
             <label><span data-zh="密钥">Key</span><input id="mind-key" type="password" maxlength="4000" autocomplete="off"></label>
-            <p data-zh="会发送：你说的话、项目名、指标名、月份、影片文件名、汇报的页面类型，以及你要求改写的那句话。不会发送：文件内容、录音、画面。">Sent: what you say, project and metric names, months, film file names, page types, and a sentence you ask to rewrite. Never sent: file contents, recordings or pictures.</p>
+            <p id="mind-hears" hidden data-zh="MiniCPM-o 5.5 直接听声音：开麦期间，你的录音会发送到上面这个地址。请优先填写自己电脑或内网的 llama-omni-server。">MiniCPM-o 5.5 hears the sound itself: while the microphone is open, your recording is sent to the address above. Prefer a llama-omni-server on your own machine or network.</p>
+            <p id="mind-sent" data-zh="会发送：你说的话、项目名、指标名、月份、影片文件名、汇报的页面类型，以及你要求改写的那句话。不会发送：文件内容、录音、画面。">Sent: what you say, project and metric names, months, film file names, page types, and a sentence you ask to rewrite. Never sent: file contents, recordings or pictures.</p>
           </div>
           <div class="actions"><button id="mind-save" class="primary" data-zh="保存并试一句">Save & try</button><button id="mind-forget" data-zh="清除密钥与设置">Forget key & settings</button><small id="mind-result" role="status"></small></div>
+        </article>
+      </section>
+      <section id="habits">
+        <div class="row"><h2 data-zh="习惯与阅读">Habits & reading</h2><span id="reading-state" class="badge"></span></div>
+        <article class="panel">
+          <p data-zh="只有你确认过的习惯才会记在这里。写东西时会照着做，随时可以停用或忘掉。">Only habits you agreed to are kept here. They shape what gets written, and can be paused or forgotten.</p>
+          <div id="habit-list"></div>
+          <form id="habit-form" class="actions"><input id="habit-text" maxlength="60" autocomplete="off" aria-label="习惯"><button class="primary" data-zh="记住">Remember</button></form>
+          <p id="reading-note"></p>
         </article>
       </section>
       <section id="memory">

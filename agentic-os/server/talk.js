@@ -8,6 +8,7 @@ import {urgent} from './urgent.js';
 import {WorkspaceError} from './workspace.js';
 import {TalkMemory} from './talk-memory.js';
 import {reportFile} from './report-pptx.js';
+import {workFile} from './works.js';
 
 const check = (ok, message) => { if (!ok) throw new WorkspaceError(message); };
 const IDLE = 5 * 60_000;
@@ -78,7 +79,7 @@ export class Talk {
     this.ready = ready;
     this.mind = mind;
     this.dialogue = new Dialogue({mind, apps, ...clock ? {clock} : {}, memory: space.db ? new TalkMemory(space.db, space.root, clock) : null, ask, peek: name => space.peek(name), projects: () => space.projects || [],
-      search: new MediaSearch(space),
+      search: new MediaSearch(space), works: space.works, habits: space.habits, insight: space.insight,
       ...board ? {board: () => board.request()} : {},
       goals: () => space.goals?.snapshot() || {goals: []},
       sources: () => [...space.catalog?.values() || []].filter(s => s.allowed).map(({id, name}) => ({id, name})),
@@ -122,20 +123,31 @@ export class Talk {
     session.bytes += bytes.length;
     check(session.bytes <= 512000, '一句话太长了，请分开说');
     check(this.asr.audio(id, bytes), '本地语音识别已停止，请重新开始');
+    this.mind?.hear?.(bytes, this.dialogue.view());
     return {ok: true};
   }
   async request(body) {
     const {action, id, text} = body;
+    if (action === 'work') {
+      const {works} = this.space;
+      if (!works) return {works: []};
+      const news = body.take === true ? this.dialogue.news() : null;
+      return {version: works.version, works: works.list(4).map(w => works.view(w)), waiting: works.waiting, news};
+    }
+    this.space.insight?.touch();
+    if (action === 'open-work') return {answer: this.dialogue.open(String(id))};
+    if (action === 'halt') return {ok: !!this.space.works?.halt(String(id))};
     if (action === 'state') {
-      void this.mind?.warm();
-      return {listen: this.ready(), speak: this.speaker.available, mind: this.mind?.status() || null};
+      void this.mind?.warm().then(() => this.space.works?.engine?.warm());
+      return {starters: this.starters(), reader: this.space.works?.ready ? this.space.works.engine.name : null, listen: this.ready(), speak: this.speaker.available, mind: this.mind?.status() || null};
     }
     if (action === 'open') {
       check(this.ready(), '尚未准备本地语音模型，可以先用文字对话');
       this.#end();
       const [{engine}] = await Promise.all([this.#hearing(), this.speaker.available ? this.speaker.start().catch(() => {}) : null]);
       const session = this.#session = {id: randomUUID(), bytes: 0};
-      this.asr.vocabulary?.([...this.space.projects || [], '记到画布', '写到画布']);
+      const papers = [...this.space.docs?.values() || []].filter(d => !d.media && this.space.catalog?.get(d.id)?.allowed).map(d => d.name.split('/').at(-1).replace(/\.\w+$/, '').replace(/[\d\s_-]+$/, '')).filter(n => /^[\u4e00-\u9fff]{3,8}$/.test(n));
+      this.asr.vocabulary?.([...this.space.projects || [], ...new Set(papers).values(), '记到画布', '写到画布'].slice(0, 80));
       this.asr.begin(session.id);
       this.space.compute?.voice(session.id, true, 'voice');
       this.dialogue.search.warm();
@@ -177,8 +189,21 @@ export class Talk {
     check(action === 'answer', '未知的对话操作');
     return {answer: await this.dialogue.answer(text.trim(), body.point, extra)};
   }
+  // The first screen offers things that work on this person's own material, not on ours.
+  starters() {
+    const {space} = this, [first, second] = space.projects || [], docs = [...space.docs?.values() || []].filter(d => space.catalog?.get(d.id)?.allowed), base = d => d.name.split('/').at(-1).replace(/\.\w+$/, '');
+    const papers = docs.filter(d => !d.media && /\.(?:md|txt|docx|pdf|html)$/i.test(d.name) && d.text.length > 120).sort((a, b) => b.text.length - a.text.length), reads = space.works?.ready;
+    const paper = papers.find(d => /纪要|会议|周报|记录|报告/.test(d.name)) || papers[0], trend = first && space.peek?.(first).sections.some(s => s.type === 'trend'), seen = space.insight?.captions()[0];
+    return [trend ? `把${first}做成三页汇报` : first ? `${first}怎么样了` : '', reads && paper ? `${base(paper)}讲了什么` : '', reads && first && second ? `${first}和${second}哪个风险更大` : reads && first ? `${first}有哪些风险，写成一页` : '',
+      seen ? `找一下${seen.text.replace(/[，。,.].*$/, '').slice(0, 14)}的画面` : docs.some(d => d.media) ? '有哪些照片和视频' : '', space.insight?.changes().length ? '有什么变化' : ''].filter(Boolean).slice(0, 4);
+  }
   // The file is made from rows read again at this moment, not from what the page was showing.
   async file() {
+    const work = this.dialogue.finished();
+    if (work) {
+      for (const {id, hash, name} of work.sources) { const doc = this.space.docs.get(id); check(doc && this.space.catalog.get(id)?.allowed && doc.hash === hash && await this.space.digest(doc.name) === hash, `“${name.split('/').at(-1)}”有变化，请先说“重做”再导出`); }
+      return {file: await workFile(work), name: work.title, word: true};
+    }
     const report = this.dialogue.report(), {space} = this;
     check(report, '现在没有可以导出的汇报');
     const verify = async () => {

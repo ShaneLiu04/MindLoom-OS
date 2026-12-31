@@ -63,10 +63,32 @@ export function nativeWindow(origin,alsoPermits=()=>false) {
   return win;
 }
 
+// One folder of the person's own, chosen by hand. Its index lives beside the app's data, never inside the folder.
+const choice=home=>path.join(home,'workspace.json');
+export function chosenFolder(home) {
+  try {
+    const {folder}=JSON.parse(fs.readFileSync(choice(home),'utf8'));
+    return typeof folder==='string' && path.isAbsolute(folder) && fs.statSync(folder).isDirectory()?folder:null;
+  } catch {return null;}
+}
+async function chooseFolder(home) {
+  const {canceled,filePaths:[folder]}=await dialog.showOpenDialog({title:'选择要让灵犀 OS 阅读的资料文件夹',properties:['openDirectory'],buttonLabel:'授权阅读'});
+  if (canceled || !folder) return;
+  const inside=(a,b)=>!path.relative(b,a).startsWith('..') && !path.isAbsolute(path.relative(b,a));
+  if (folder===path.parse(folder).root || folder===app.getPath('home') || inside(home,folder) || inside(folder,home)) {
+    dialog.showErrorBox('请选择更小的范围','不能授权整个磁盘、用户主目录或灵犀 OS 自己的数据目录。');
+    return;
+  }
+  const {response}=await dialog.showMessageBox({type:'question',buttons:['授权并重启','取消'],defaultId:0,cancelId:1,message:`只阅读这个文件夹：\n${folder}`,
+    detail:'文件不会被修改或上传。可以随时在控制中心逐份收回授权，或在托盘里换回示例资料。'});
+  if (response===0) {fs.writeFileSync(choice(home),JSON.stringify({folder}),{mode:0o600});app.relaunch();app.quit();}
+}
+
 export function startNative(onReady,showPanel,onLost) {
   const home=process.env.AUTOS_DESKTOP_HOME||path.join(app.getPath('userData'),'local');
   fs.mkdirSync(home,{recursive:true,mode:0o700});
-  const profile=createHash('sha256').update(process.env.AGENTICOS_WORKSPACE||'examples').digest('hex').slice(0,20);
+  const own=process.env.AGENTICOS_WORKSPACE?null:chosenFolder(home);
+  const profile=createHash('sha256').update(process.env.AGENTICOS_WORKSPACE||own||'examples').digest('hex').slice(0,20);
   restore=path.join(home,`last-${profile}.txt`);
   const show=()=>{if(ready&&active&&!active.isDestroyed()){active.show();active.focus();}};
   try {
@@ -74,6 +96,8 @@ export function startNative(onReady,showPanel,onLost) {
     tray.setToolTip('灵犀 OS · MindLoom');
     tray.setContextMenu(Menu.buildFromTemplate([
       {label:'打开工作空间',click:show},{label:'文件、图片与选区面板',click:showPanel},
+      {type:'separator'},{label:'选择资料文件夹…',enabled:!process.env.AGENTICOS_WORKSPACE,click:()=>void chooseFolder(home)},
+      {label:'换回示例资料',visible:!!own,click:()=>{fs.rmSync(choice(home),{force:true});app.relaunch();app.quit();}},
       {type:'separator'},{label:'退出灵犀 OS 与本地服务',click:()=>app.quit()}
     ]));
     tray.on('click',show);
@@ -85,7 +109,7 @@ export function startNative(onReady,showPanel,onLost) {
   function boot(port=0) {
     const node=process.env.npm_node_execpath||'node';
     const proc=child=spawn(node,[service,String(port)],{windowsHide:true,
-      stdio:['ignore','inherit','inherit','ipc'],env:{...process.env,AUTOS_DESKTOP_HOME:home}});
+      stdio:['ignore','inherit','inherit','ipc'],env:{...process.env,AUTOS_DESKTOP_HOME:home,...own?{AGENTICOS_WORKSPACE:own,AGENTICOS_DATA:path.join(home,'state-'+profile)}:{}}});
     const timeout=setTimeout(()=>proc.kill(),30000);
     proc.once('error',e=>{clearTimeout(timeout);if(!quitting) fail(`Node.js 服务不可用：${e.code}`);});
     proc.once('message',async message=>{

@@ -27,7 +27,7 @@ export class MediaSearch {
   // One text encoding at a time: a guess made mid-sentence must not starve the final question.
   find(query) {
     const run = () => matchMedia(query, this.docs, this.space.media);
-    return this.#turn = this.#turn.then(run, run).then(hits => this.settle(hits));
+    return this.#turn = this.#turn.then(run, run).then(hits => hits.length || /[:：]/.test(query) ? this.settle(hits) : this.described(query));
   }
   // The picture model is released after 30 idle seconds. An open conversation keeps it, so a question never waits for a load.
   #warmed = 0;
@@ -62,6 +62,13 @@ export class MediaSearch {
       if (!out.has(mediaKey(item))) out.set(mediaKey(item), item);
     }
     return [...out.values()];
+  }
+  // What the picture model wrote down while the computer was idle, for scenes the search vector missed.
+  described(query) {
+    const wanted = topic(query), notes = wanted.length > 1 && this.space.insight?.captions() || [];
+    const mine = [...new Set(wanted.replace(/[的了在有个张段幅]/g, ''))];
+    return notes.map(n => ({n, hit: mine.filter(c => n.text.includes(c)).length / (mine.length || 1)})).filter(x => mine.length > 1 && x.hit >= .7).sort((a, b) => b.hit - a.hit).slice(0, 6)
+      .map(({n}) => this.locate(n)).filter(Boolean);
   }
   similar(item) {
     const vectorOf = (doc, start) => doc?.media?.scenes.find(s => s.start === start)?.vector;

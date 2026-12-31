@@ -1,10 +1,11 @@
-// Compare understanding models on the same sentences: node eval/intent.mjs <weights.gguf> [threads]
+﻿// Compare understanding models on the same sentences: node eval/intent.mjs <weights.gguf> [threads]
 import {fork} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {accept, situation} from '../server/intent-ops.js';
-import {cases as tuned, unseen} from './intent-cases.js';
+import {accept, settle, situation} from '../server/intent-ops.js';
+import {cases as tuned, fresh, open, openUnseen, unseen} from './intent-cases.js';
 
 const [, , weights, threads = '6', ...flags] = process.argv;
+const only = flags.find(f => !f.startsWith('--'));
 const child = fork(fileURLToPath(new URL('../server/mind-worker.js', import.meta.url)), [weights, threads, fileURLToPath(new URL('../../build/eval.state', import.meta.url))], {stdio: ['ignore', 'ignore', 'inherit', 'ipc'], execArgv: []});
 let next = 0;
 const send = message => new Promise(done => {
@@ -15,13 +16,13 @@ const send = message => new Promise(done => {
 const began = performance.now();
 await send({op: 'warm', user: '用户: 你好', names: ['星舟', '云帆']});
 console.log(`load and first read ${Math.round(performance.now() - began)} ms`);
-for (const [label, cases] of [['tuned', tuned], ['unseen', unseen]]) {
+for (const [label, cases] of [['tuned', tuned], ['unseen', unseen], ['open', open], ['open 2', openUnseen], ['fresh', fresh]].filter(([label]) => !only || label.startsWith(only))) {
 let passed = 0;
 const times = [];
 for (const [said, view, right] of cases) {
   const at = performance.now(), {text, read, wrote} = await send({op: 'plan', user: situation(view, said), names: view.projects}), ms = Math.round(performance.now() - at);
   times.push(ms);
-  const ops = accept(text, view.projects), ok = !!ops && right(ops);
+  const raw = accept(text, view.projects), ops = raw && settle(raw, said, view), ok = !!ops && right(ops);
   passed += ok;
   if (!ok || flags.includes('--all')) console.log(`${ok ? 'ok  ' : 'MISS'} ${ms} ms (${read}+${wrote}) ${said} -> ${text}`);
 }

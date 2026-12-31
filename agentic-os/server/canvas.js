@@ -172,7 +172,9 @@ export class Canvas {
 
   modelFor(item) {
     if (item.mediaKind || (this.media && ['srt','vtt'].includes(item.ext))) return 'a05:'+this.media.version;
-    return `a04-1:${this.content.embeddingModelId}:${this.bridge.available}`;
+    // Only these formats pass through the optional Java parser. Were its state part of every version, an engine that
+    // comes and goes would make unchanged text look new and withdraw reviews that are waiting for an answer.
+    return `a04-1:${this.content.embeddingModelId}:${rich.has(item.ext) && this.bridge.available}`;
   }
 
   async digest(name) {
@@ -592,7 +594,7 @@ export class Canvas {
       const doc = this.docs.get(id);
       check(doc && this.catalog.get(id)?.allowed,'未授权或来源已删除');
       const n = Number(line);
-      check(doc.facts.some(f=>f.line===n),'不存在的行号');
+      check(Number.isInteger(n) && n>0 && n<=doc.text.split('\n').length,'不存在的行号');
       this.inspect(doc.name);
       const bytes = await fs.promises.readFile(this.content.resolveSafe(doc.name));
       check(doc.hash===digest && hash(bytes)===digest,'原文发生变化，请重新核对');

@@ -26,6 +26,9 @@ const OPS = {
   revoke: {source: text},
   source: {}, board: {}, inbox: {}, resume: {}, export: {}, check: {},
   launch: {app: text}, search: {query: text},
+  // Open work. The person's own words are the brief, so the model does not have to repeat them.
+  do: {}, steer: {}, halt: {}, brief: {},
+  habit: {text}, learn: {source: text},
   ask: {question: text},
 };
 const COUNTS = new Set(['month', 'page', 'to', 'count']);
@@ -76,6 +79,31 @@ export function accept(raw, projects = []) {
   return out.length ? out : null;
 }
 
+// An operation has to make sense where it was said. What the screen, the selection and the sentence rule out is
+// not a matter of opinion, so it is settled here and not left to a model.
+export function settle(ops, said, view = {}) {
+  const {projects = [], held = [], pages = [], work = '', selected = false} = view, named = projects.filter(p => said.includes(p)), empty = !held.length && !pages.length && !view.film;
+  const busy = work && !/（已办完）$/.test(work), change = /^(?:把|再|别|先|也|重点|不用|不要|多|少|换|改|加上|去掉|语气|口气)|(?:不用|不要|别|也)(?:再)?(?:写|讲|管|算|提|要)/;
+  const one = op => {
+    if (op.do === 'report' && !op.project && !held.length && !pages.length && projects.length !== 1) return {do: 'do'};
+    if (op.do === 'report' && op.project && !named.includes(op.project) && !held.includes(op.project) && !pages.length) return {do: 'do'};
+    if (op.do === 'compare' && named.length > 1) return {do: 'do'};
+    // Two things to compare have to have been named. Otherwise it asks, rather than choosing for the person.
+    if (op.do === 'compare' && !/月|最|现在|目前|眼下|这|那|上|前|昨|去年|\d|[一二三四五六七八九十]{1,2}(?:和|跟|到|与)/.test(said)) return {do: 'ask', question: '想比哪两个？', options: ['最新和上个月', '最高和最低', '和昨天那版']};
+    if (op.do === 'check' && !selected && !/选中|选的|核[对实]|对不对/.test(said)) return {do: 'do'};
+    if (op.do === 'source' && (empty && !work || !/依据|出处|来源|来的|哪|凭|根据|谁说|怎么知道/.test(said))) return {do: 'do'};
+    if (op.do === 'history' && empty && !/版|之前|上次|对比|比/.test(said)) return {do: 'brief'};
+    if (work && !pages.length && ['rewrite', 'page', 'page_drop', 'page_add', 'page_move'].includes(op.do)) return {do: 'steer'};
+    if (op.do === 'do' && busy && said.length <= 14 && change.test(said)) return {do: 'steer'};
+    if (['steer', 'halt'].includes(op.do) && !work) return {do: 'do'};
+    // The habit is what the person said, not what an example said.
+    if (op.do === 'habit' && ![...op.text].some((c, i) => said.includes(op.text.slice(i, i + 3)) && op.text.length - i >= 3)) return {...op, text: said.replace(/^(?:以后|往后|今后|记住)[，,]?/, '').slice(0, 60)};
+    return op;
+  };
+  const out = ops.map(one), open = out.find(op => ['do', 'steer', 'halt', 'brief'].includes(op.do));
+  return open ? [open] : out; // the whole sentence is the brief, so nothing else is left to do
+}
+
 export const SYSTEM = `你是灵犀 OS 的意图理解器。把用户的话翻译成操作，一行一个，通常只要一行。只写操作，不回答问题，不解释。没有的参数写 -
 
 show 项目 all|trend|timeline|evidence　看一个项目。all 全部，trend 只看趋势曲线，timeline 只看时间线，evidence 只看原文
@@ -104,7 +132,13 @@ resume　接着上次、昨天没做完的；上次说到哪
 export　把汇报导出成文件
 check　核对选中的文字对不对
 launch 软件名　打开、启动电脑上的软件，记事本、画图、浏览器都是软件
-search 内容　以上都不是，去资料里查
+do　要读懂资料才能办的事：总结、概括、分析、评估风险、比较两个项目、给建议、写邮件通知纪要等文字，或几件事连着做。只做一个项目的图表汇报用 report
+steer　正在办或刚办完的事要改：换重点、别管什么、写短点、换口气、重写
+halt　正在办的事不办了
+brief　早上好、这段时间资料有什么更新、哪些文件变了
+habit 习惯　以后都要这样做：记住一种偏好
+learn 资料名　学某份资料的写法、口吻
+search 内容　只是找文件、查一个词在哪里
 ask 问题|选项|选项　真的有两种理解时才反问
 
 用户: 星舟最近咋样
@@ -175,6 +209,33 @@ check
 launch 计算器
 用户: 把画图打开
 launch 画图
+用户: 例会纪要讲了些什么
+do
+用户: 云帆和星舟谁更危险
+do
+用户: 看看这些材料里有什么隐患，写成一页
+do
+用户: 起草一封给客户的道歉信
+do
+用户: 把体检报告和饮食记录合起来看看有没有问题
+do
+在办: 整理合同风险
+用户: 租金那块先不管，多讲违约
+steer
+在办: 写给客户的信（已办完）
+用户: 再诚恳一点
+steer
+在办: 整理合同风险
+用户: 别弄了
+halt
+用户: 早，有啥新情况
+brief
+用户: 往后写东西都先讲结果
+habit 先讲结果
+用户: 照着述职报告的写法来学
+learn 述职报告
+用户: 租房合同放哪了
+search 租房合同
 用户: 比一下
 ask 想比哪两个？|最新和上个月|最高和最低|和昨天那版`;
 
@@ -187,11 +248,12 @@ export const REWRITE = `改写一句话，只输出改好的那句。要短就�
 用户规模由 200 个增长至 350 个。`;
 
 // Only names, months and the page outline are described to the model. No values and no file content.
-export function situation({projects = [], held = [], metric = '', months = [], film = '', still = false, pages = [], page = 0, selected = false, before = []}, said) {
+export function situation({projects = [], held = [], metric = '', months = [], film = '', still = false, pages = [], page = 0, selected = false, work = '', before = []}, said) {
   return [`项目: ${projects.join('、') || '无'}`,
     `屏幕: ${[held.length ? `${held.join('、')}${metric ? ` ${metric}` : ''}${months.length ? ` ${months[0]}到${months.at(-1)}月` : ''}` : '', film ? `正在${still ? '看照片' : '放视频'} ${film}` : ''].filter(Boolean).join('；') || '空'}`,
     ...pages.length ? [`汇报共 ${pages.length} 页: ${pages.map((kind, i) => `${i + 1} ${kind}`).join(', ')}${page ? `；正看第 ${page} 页` : ''}`] : [],
     ...selected ? ['别的软件里有选中的文字'] : [],
+    ...work ? [`在办: ${work}`] : [],
     ...before.length ? [`刚才说过: ${before.slice(-2).join(' / ')}`] : [],
     `用户: ${said}`].join('\n');
 }
@@ -207,5 +269,5 @@ export const describe = op => ({
   page_add: () => ['加一页', KIND[op.kind], op.film], page_drop: () => ['删一页', op.page ? `第 ${op.page} 页` : '当前页'], page_move: () => ['挪一页', `第 ${op.page} 页到第 ${op.to} 页`],
   rewrite: () => ['改文字', op.page ? `第 ${op.page} 页` : '当前页', op.how], note: () => ['记笔记', op.text], keep: () => ['存到画布', op.what === 'clip' ? '这一段' : '整个画面'],
   watch: () => ['设提醒', `${op.when} ${op.limit}`], revoke: () => ['收回授权', op.source], source: () => ['问出处'], board: () => ['看画布'], inbox: () => ['看待办'], resume: () => ['接着上次'],
-  export: () => ['导出文件'], check: () => ['核对选中的文字'], launch: () => ['打开', op.app], search: () => ['检索', op.query], ask: () => ['需要确认一下'],
+  export: () => ['导出文件'], check: () => ['核对选中的文字'], launch: () => ['打开', op.app], search: () => ['检索', op.query], do: () => ['交给我办'], steer: () => ['调整正在办的事'], halt: () => ['停下正在办的事'], brief: () => ['看看有什么变化'], habit: () => ['记住习惯', op.text], learn: () => ['学习写法', op.source], ask: () => ['需要确认一下'],
 })[op.do]().filter(Boolean).join(' · ').slice(0, 80);

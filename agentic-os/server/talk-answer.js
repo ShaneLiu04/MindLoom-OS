@@ -34,7 +34,8 @@ function hold(surface, name = '') {
     project: name || trend[0]?.project || timeline[0]?.project || '', metric: trend[0]?.metric || '', unit: trend[0]?.unit || ''};
 }
 const rows = held => [...held.trend, ...held.timeline, ...held.evidence];
-const items = scene => scene ? [...scene.report ? rowsOf(scene.report) : [], ...scene.held.flatMap(rows), ...scene.media ? [scene.media.active, ...scene.media.hits, ...scene.media.extra, ...scene.media.shots] : []] : [];
+const cited = work => work ? [...new Map(work.lines.flatMap(l => l.refs).map(r => [r.key, {...r, kind: 'evidence', project: ''}])).values()] : [];
+const items = scene => scene ? [...cited(scene.work), ...scene.report ? rowsOf(scene.report) : [], ...scene.held.flatMap(rows), ...scene.media ? [scene.media.active, ...scene.media.hits, ...scene.media.extra, ...scene.media.shots] : []] : [];
 
 function overview({trend, timeline, evidence, project, metric}) {
   const out = [], last = trend.at(-1);
@@ -74,6 +75,7 @@ const best = (trend, sign) => trend.reduce((a, b) => (b.value - a.value) * sign 
 
 // Layout follows content: what is present, and what the person asked to look at.
 export function compose(scene, search) {
+  if (scene.work) { const {title, form, lines, stale, changes, before, goal} = scene.work; return {title, blocks: [{id: 'brief', type: 'brief', span: 12, form: form || '回答', goal, changes, stale: stale || null, lines, revised: !!before}]}; }
   if (scene.report) return {title: scene.report.title, blocks: [{id: 'report', type: 'report', span: 12, at: scene.report.at, pages: draw(scene.report)}]};
   const [main] = scene.held, many = scene.held.length > 1, blocks = scene.media ? mediaBlocks(scene.media, search) : [];
   if (!main) return {title: scene.media.title, blocks};
@@ -105,7 +107,7 @@ export class Dialogue {
   #stopped = null;
   #filed = Promise.resolve();
   #deck = null; // the last report, still there after looking at something else
-  constructor({mind = null, memory = null, apps = null, ask, peek, projects, search = null, board = async () => ({cards: []}), goals = () => ({goals: []}), sources = () => [], clock = Date.now, valid = () => true, settled = async () => {}}) { Object.assign(this, {mind, memory, apps, ask, peek, projects, search, board, goals, sources, clock, valid, settled}); }
+  constructor({mind = null, memory = null, apps = null, ask, peek, projects, search = null, works = null, habits = null, insight = null, board = async () => ({cards: []}), goals = () => ({goals: []}), sources = () => [], clock = Date.now, valid = () => true, settled = async () => {}}) { Object.assign(this, {mind, memory, apps, ask, peek, projects, search, works, habits, insight, board, goals, sources, clock, valid, settled}); }
 
   // What the person last heard decides what an unpointed "this" means.
   heard(ref) { this.#focus = this.#find(ref) || this.#focus; }
@@ -115,6 +117,12 @@ export class Dialogue {
   // A revoked or edited source leaves the conversation, not only the canvas. A source that is only
   // being re-read (`undefined`) is waited for: silence about it would look like a lost thread.
   async #expire(wait) {
+    if (this.#scene?.work) {
+      const now = this.works?.get(this.#scene.work.id);
+      if (!now) { this.#scene = null; this.#focus = null; this.#past = []; }
+      else if (now.status === 'done' && now.at === this.#scene.work.at) this.#scene = {...this.#scene, work: now};
+      return true;
+    }
     const states = () => items(this.#scene).map(this.valid);
     if (wait && states().includes(undefined)) await this.settled();
     const now = states();
@@ -193,7 +201,9 @@ export class Dialogue {
     return {say: lines.map(line => say(line)), proposal};
   }
   #command(text) {
-    const words = text.replace(/[\s\p{P}]/gu, ''), open = this.#pending && this.#pending.until > this.clock() ? this.#pending.proposal : null;
+    const words = text.replace(/[\s\p{P}]/gu, ''), nth = this.#scene?.work && /第([一二三四五六七八]|\d)[条点句个].{0,6}(?:依据|出处|来源|哪来|凭什么|怎么来|根据)/.exec(words)?.[1];
+    if (nth) return this.#cite(DIGITS[nth] || Number(nth));
+    const open = this.#pending && this.#pending.until > this.clock() ? this.#pending.proposal : null;
     if (/^(?:好的?)?(?:确认|确定|同意)(?:写入|执行|开始)?$/.test(words)) {
       this.#pending = null;
       if (open) this.#past = []; // from here "撤销" means this change
@@ -203,6 +213,8 @@ export class Dialogue {
     if (/^(?:撤销|撤回)(?:刚才的?|刚才那[条个步]|上一步)?$/.test(words)) {
       const before = this.#past.pop();
       if (!before) return {undo: true, say: []};
+      const work = before.work && this.works?.get(before.work.id);
+      if (work?.before && work.before.at === before.work.at) this.works.back(work.id); // the earlier draft is the current one again
       this.#scene = before;
       return {say: [say('退回到上一步了。')], surface: compose(before, this.search)};
     }
@@ -234,6 +246,10 @@ export class Dialogue {
         say(`${point.project}的${point.metric}${before ? `从 ${before.value}${point.unit} 变成` : '现在是'} ${point.value}${point.unit}，${op === 'lt' ? '低于' : '高于'}你定的 ${limit}${point.unit}。`)],
         surface: {title: '等你复核', blocks: [{id: 'inbox', type: 'review', span: 12, metric: point.metric, before: before?.value, value: point.value, unit: point.unit, op, limit, source: `${point.file}:${point.line}`, text: body}]}};
     }
+    if (this.works && /^(?:打开|看看?|看一下|显示|回到)(?:一下)?(?:那个|那份|刚才的?|做好的|办好的)?(?:结果|成品|那份)/.test(text)) {
+      const work = this.works.list().find(w => w.status === 'done');
+      return work ? this.#show(work) : {say: [say('还没有办好的事。')]};
+    }
     if (this.#review && /(?:批准|采用|写进|放进|记到).{0,4}(?:复核|草稿|画布|它|结果)|^批准/.test(text)) {
       const {id, draft} = this.#review;
       return this.#offer(['把这份复核写进画布，原件不会改动。', '说“确认”写入。'], {kind: 'approve', id, draft: draft.id, text: draft.text});
@@ -242,6 +258,9 @@ export class Dialogue {
   }
 
   #draft(text, target) {
+    const whole = this.#scene?.work;
+    if (whole && /画布|存|保存|留|记/.test(text) && !(THIS.test(text) && target) && !/记(?:一下|下)?[，,].{3,}/.test(text))
+      return this.#offer(['把这份结果和出处记到画布。', '说“确认”写入。'], {kind: 'note', text: `${whole.title}\n${whole.lines.map((l, i) => `${i + 1}. ${l.text}${l.sure ? '' : '（推断）'} 〔${l.refs.map(r => `${r.source.split('/').at(-1)}:${r.line}`).join('、')}〕`).join('\n')}`.slice(0, 3900)});
     const scene = this.#scene, ref = (THIS.test(text) && target) || this.#focus || target;
     if (scene && /(?:画面|界面|这些|这一屏|全部).{0,4}(?:存|保存|放到|放进|留)/.test(text))
       return this.#offer(['把画面用到的来源放进画布，以后跟着资料更新。', '说“确认”写入。'], {kind: 'surface', text: `「${compose(scene, this.search).title}」用到的来源`});
@@ -270,6 +289,11 @@ export class Dialogue {
   // Numbers and pictures are two readings of the same request. A named project always means numbers.
   async #next(text, target) {
     const scene = this.#scene, named = this.projects().some(name => text.includes(name));
+    const shown = scene?.media && /(?:画面|照片|图片|图|镜头|这[张段幅])(?:里|上|中)?(?:都)?(?:有什么|有些什么|是什么|拍的(?:是)?什么|能看到什么)/.test(text) && (target?.basis !== undefined ? target : scene.media.active);
+    if (shown) {
+      const seen = this.insight?.caption(shown);
+      return {say: seen ? [say(`看上去是：${seen.replace(/[。\s]+$/, '')}。`, shown), say('这是模型看图说的，细节请以画面为准。')] : [say('这个画面我还没来得及细看，空闲时会补上。')], scene: {...scene, media: {...scene.media, active: shown}}};
+    }
     const found = named ? null : await mediaStep(text, {search: this.search, target, scene, deictic: THIS.test(text)});
     if (!found) return this.#step(text, target);
     const lines = found.say.map(({text, media, clip}) => ({text, ...media ? {ref: mediaReference(media)} : {}, ...clip ? {clip} : {}}));
@@ -300,6 +324,11 @@ export class Dialogue {
     await this.#expire(true);
     const safe = this.#command(text);
     if (safe) return this.#keep(safe, text);
+    if (this.works && this.#scene?.work && /^(?:重做|重新做|更新)(?:一下|一遍|吧|它)?[。]?$/.test(text)) return this.#keep(this.#steer(''), text);
+    const stored = this.#scene?.work && /(?:存|放|记|写|保存)(?:到|进|在)?.{0,4}画布/.test(text) && this.#draft(text, this.#find(point));
+    if (stored) return this.#keep(stored, text);
+    const opened = this.works && /结果|成品|那份/.test(text) && await this.#look(text);
+    if (opened) return this.#keep(opened, text);
     // The model decides what was meant. Fixed phrases answer only when no model can.
     const plan = this.mind?.ready ? await this.mind.plan(this.view(extra), this.#full(text)) : null;
     if (!plan) {
@@ -320,6 +349,11 @@ export class Dialogue {
   // Without a model: the few phrasings that can be recognised for certain.
   #fixed(text) {
     const words = text.replace(/[\s\p{P}]+$/u, ''), sheet = this.#sketch(words)?.scene.report, digit = m => m ? DIGITS[m] || Number(m) || 2 : 0;
+    if (this.works?.ready && !sheet) {
+      if (/^(?:早上好|早安?|有什么(?:变化|更新)|资料(?:有)?变(?:了|化)).{0,4}$/.test(words)) return {do: 'brief'};
+      if (this.works.current && /^(?:别做了|停下|不用做了|先不做了)$/.test(words)) return {do: 'halt'};
+      if (/总结|概括|归纳|风险|隐患|讲了(?:些)?什么|写[一个封份]|起草|哪个更|建议/.test(words) && !this.#scene?.report) return {do: this.works.current && words.length < 14 && /重点|先别|不要|别/.test(words) ? 'steer' : 'do'};
+    }
     if (sheet) return {do: 'report', project: sheet.project, count: sheet.pages.length, pages: ['trend', 'timeline', 'evidence'], film: /(?:加上|配上|放上|带上)(.+?)(?:那段|那张|的)?(?:视频|影片|片子)/.exec(words)?.[1] || ''};
     if (/^(?:接着|继续|回到)(?:昨天|上次|刚才).*$/.test(words)) return {do: 'resume'};
     if (/(?:昨天|上次|之前|以前)那?[个一]?版/.test(words)) return {do: 'history'};
@@ -358,7 +392,7 @@ export class Dialogue {
   view({selected = false} = {}) {
     const scene = this.#scene, held = scene?.held || [], report = scene?.report;
     return {projects: this.projects(), held: held.map(h => h.project).filter(Boolean), metric: held[0]?.metric || '', months: held[0]?.trend.map(month) || [],
-      film: scene?.media ? file(scene.media.active) : '', still: scene?.media?.active.kind === 'image', pages: (report || this.#deck) ? (report || this.#deck).pages.map(p => p.look || p.kind) : [], page: report ? report.at + 1 : 0, selected,
+      film: scene?.media ? file(scene.media.active) : '', still: scene?.media?.active.kind === 'image', pages: (report || this.#deck) ? (report || this.#deck).pages.map(p => p.look || p.kind) : [], page: report ? report.at + 1 : 0, selected, work: this.#working(),
       before: []};
   }
   // A short reply to our own question only means something together with what was asked for.
@@ -425,10 +459,16 @@ export class Dialogue {
       case 'board': return this.#look(/要我|等我|需要我|待办|处理/.test(text) ? '有什么要我看的' : '看看画布');
       case 'inbox': return this.#look('有什么要我看的');
       case 'resume': return this.#resume();
-      case 'export': return scene?.report ? {say: [say('文件准备好了。导出要你亲手按一下，按回车就行。')], file: true} : {say: [say('现在没有可以导出的汇报。')]};
+      case 'export': return scene?.work ? {say: [say('文档准备好了。导出要你亲手按一下，按回车就行。')], file: 'word'} : scene?.report ? {say: [say('文件准备好了。导出要你亲手按一下，按回车就行。')], file: true} : {say: [say('现在没有可以导出的汇报。')]};
       case 'check': return {say: [], need: 'selection'};
       case 'launch': return this.#launch(op.app);
       case 'ask': return this.#choose(op.question, op.options);
+      case 'do': return this.#begin(this.#now || text);
+      case 'steer': return this.#steer(text);
+      case 'halt': { const work = this.works?.current && this.works.halt(this.works.current.id); return {say: [say(work ? '好，停下了。' : '现在没有正在办的事。')]}; }
+      case 'brief': return this.brief();
+      case 'habit': return this.#habit(op.text);
+      case 'learn': return this.#learn(op.source);
       default: return go(op.query || text);
     }
   }
@@ -448,6 +488,81 @@ export class Dialogue {
       const app = await this.apps.launch(name);
       return {say: [say(app ? `打开 ${app.name} 了。` : `没有找到叫“${name.slice(0, 20)}”的软件。`)], ...app ? {launched: app.name} : {}};
     } catch { return {say: [say('没有打开成功。')]}; }
+  }
+
+  // ---- open work: it runs beside the conversation and comes back when there is room for it
+  #working() {
+    const work = this.works?.current || (this.#scene?.work && this.works?.get(this.#scene.work.id));
+    return work ? `${work.goal.slice(0, 40)}${work.status === 'done' ? '（已办完）' : ''}` : '';
+  }
+  #begin(goal) {
+    if (!this.works?.ready) return this.#route(goal);
+    const waiting = this.works.busy, work = this.works.begin(goal);
+    this.#began.set(work.id, this.#scene);
+    return {say: [say(waiting ? '记下了，前一件办完就做这件。' : '好，我去看资料，你可以接着说。')], work: work.id};
+  }
+  #steer(text) {
+    const id = this.works?.current?.id || this.#scene?.work?.id;
+    if (!id) return this.#begin(text);
+    if (this.#scene?.work?.id === id) this.#past.push(this.#scene);
+    const work = this.works.steer(id, text), habit = this.habits?.notice(text);
+    if (!work) return {say: [say('那件事已经不在了。')]};
+    this.#began.set(id, this.#scene);
+    if (!habit) return {say: [say('好，按这个改。')], work: id};
+    return {...this.#offer(['好，按这个改。', `你几次都这样要求，以后都${habit.replace(/^能/, '')}？说“确认”我就记住。`], {kind: 'habit', text: habit}), work: id};
+  }
+  #began = new Map(); // what was on screen when each piece of work began
+  #show(work, keep = true) {
+    if (keep && this.#scene && this.#scene.work?.id !== work.id) this.#past.push(this.#scene);
+    this.#scene = {held: [], work};
+    this.#focus = null;
+    return {say: [say(`这是“${work.title.slice(0, 24)}”。`)], surface: compose(this.#scene, this.search)};
+  }
+  open(id) { const work = this.works?.get(id); return work?.status === 'done' ? this.#keep(this.#show(work), `看“${work.title.slice(0, 20)}”`) : null; }
+  // Finished work is announced once. It takes the screen only if the person has not moved on to something else.
+  news() {
+    const item = this.works?.take();
+    if (!item) return null;
+    const work = this.works.get(item.id);
+    if (!work) return null;
+    if (item.status !== 'done') return {say: item.say.map(line => say(line)), work: item.id, news: true};
+    const before = this.#began.get(item.id), free = !this.#scene || this.#scene === before || this.#scene.work?.id === item.id, lines = work.lines;
+    this.#began.delete(item.id);
+    const surface = free ? this.#show(work, false).surface : undefined, head = work.form ? '写好了。' : lines.length > 1 ? '看完了。' : '';
+    if (free) this.#save();
+    if (!free) return {say: [say(`刚才让我办的“${work.goal.slice(0, 18)}”好了，说“看结果”就打开。`)], work: item.id, news: true, next: ['看结果']};
+    return {say: [...head ? [say(head)] : [], ...lines.slice(0, work.form ? 2 : 3).map(l => ({text: l.sure ? l.text : /^(?:我|看起来)/.test(l.text) ? l.text : `我判断，${l.text}`, ref: l.refs[0]})), ...lines.length > (work.form ? 2 : 3) ? [say(`一共 ${lines.length} 条，都在屏幕上。`)] : []],
+      surface, work: item.id, news: true, next: this.#next3({})};
+  }
+  #cite(n) {
+    const line = this.#scene.work.lines[n - 1];
+    if (!line) return {say: [say(`一共只有 ${this.#scene.work.lines.length} 条。`)]};
+    this.#focus = this.#find(line.refs[0]);
+    return {say: [...line.sure ? [] : [say('这一条是我的判断，依据是这些。')], ...line.refs.map(ref => ({text: `${file(ref)}第 ${ref.line} 行：${tidy(ref.label).slice(0, 110)}。`, ref}))]};
+  }
+  #habit(text) {
+    if (!this.habits || !text) return {say: [say('要记住什么习惯？请说完整一点。')]};
+    return this.#offer([`以后都照这个来：${tidy(text)}。`, '说“确认”记住。'], {kind: 'habit', text: tidy(text)});
+  }
+  #learn(name) {
+    const found = this.habits?.find(name) || [];
+    if (found.length !== 1) return {say: [say(found.length ? '有几份资料都像，请把名字说完整。' : `没有找到“${name.slice(0, 20)}”这份资料。`)]};
+    return this.#offer([`以后写东西，照“${file({source: found[0].name})}”的口吻和顺序。只学写法，不搬内容。`, '说“确认”记住。'], {kind: 'learn', id: found[0].id, text: found[0].name});
+  }
+  // What moved since the person last asked, what it touches, and what is waiting.
+  brief() {
+    const changes = this.insight?.changes() || [], stale = (this.works?.list() || []).filter(w => w.stale), waiting = this.goals().goals.filter(g => g.draft), open = this.works?.current;
+    this.insight?.mark();
+    if (!changes.length && !stale.length && !waiting.length) return {say: [say(open ? `资料没有变化。“${open.goal.slice(0, 18)}”还在办。` : '资料没有变化，也没有等你处理的事。')]};
+    const edited = changes.filter(c => c.kind === 'changed'), fresh = changes.filter(c => c.kind === 'new'), gone = changes.filter(c => c.kind === 'gone'), lines = [];
+    if (edited.length) lines.push(say(`${edited.length} 份资料改过。`));
+    for (const c of edited.slice(0, 2)) if (c.lines[0]) lines.push({text: c.lines[0].before ? `${file({source: c.name})}里，“${tidy(c.lines[0].before).slice(0, 60)}”改成了“${tidy(c.lines[0].text).slice(0, 60)}”。` : `${file({source: c.name})}多了一条：${tidy(c.lines[0].text).slice(0, 80)}。`, ref: c.lines[0].refs[0]});
+    if (fresh.length) lines.push(say(`新来了 ${fresh.length} 份：${fresh.slice(0, 3).map(c => file({source: c.name})).join('、')}。`));
+    if (gone.length) lines.push(say(`${gone.length} 份资料不在了。`));
+    if (stale.length) lines.push(say(`“${stale[0].title.slice(0, 20)}”用到的资料变了，说“重做”我就更新。`));
+    if (waiting.length) lines.push(say(`还有 ${waiting.length} 份复核在等你。`));
+    if (stale.length) { if (this.#scene) this.#past.push(this.#scene); this.#scene = {held: [], work: stale[0]}; }
+    return {say: lines, surface: {title: '有什么变化', blocks: [{id: 'changes', type: 'changes', span: 12, items: changes.slice(0, 8), stale: stale.slice(0, 4).map(({id, title, stale: names}) => ({id, title, names})), waiting: waiting.length}]}};
   }
 
   // ---- reports
@@ -515,6 +630,7 @@ export class Dialogue {
     return put([...report.pages, added], last, [{text: `加在第 ${last + 1} 页了。`, page: last}]);
   }
   // Called for a file the person has just asked for by hand.
+  finished() { const work = this.#scene?.work; return work ? this.works?.get(work.id) : null; }
   report() {
     const report = this.#scene?.report || this.#deck && refresh(this.#deck, name => hold(this.peek(name), name), ref => this.search?.locate(ref));
     return report ? {title: report.title, pages: draw(report), media: new Map(report.pages.filter(p => p.media).map(p => [p.id, p.media])), sources: rowsOf(report)} : null;
@@ -528,7 +644,7 @@ export class Dialogue {
       .map(h => ({project: h.project, metric: h.metric, unit: h.unit, points: h.trend.map(({date, value}) => ({date, value}))}));
     const note = this.#pending?.proposal.kind === 'note' ? this.#pending.proposal.text : null;
     this.memory.save({said: this.#said.slice(-6), trend, view: scene.view || null, title: scene.title || '', held: scene.held.map(h => h.project).filter(Boolean),
-      compare: scene.compare?.map(i => i.date) || null, media: scene.media ? {id: scene.media.active.id, hash: scene.media.active.hash, start: scene.media.active.start, title: scene.media.title} : null,
+      compare: scene.compare?.map(i => i.date) || null, work: scene.work?.id || null, media: scene.media ? {id: scene.media.active.id, hash: scene.media.active.hash, start: scene.media.active.start, title: scene.media.title} : null,
       report: scene.report ? keep(scene.report) : null, note, stopped: this.#stopped}, items(scene).map(i => i.id));
   }
   #keep(answer, text) {
@@ -548,6 +664,7 @@ export class Dialogue {
       const now = draw(scene.report)[scene.report.at];
       return [now.kind !== 'media' && now.look !== 'table' ? '这页换成表格' : '', now.kind !== 'media' ? '这句短一点' : '', '导出 PPT'].filter(Boolean);
     }
+    if (scene.work) return [scene.work.stale ? '重做' : '第一条依据是什么', '写短一点', '导出 Word'];
     if (scene.media) return ['下一段', '把这段放进画布', '还有相似的画面吗'];
     const low = lead?.trend.find((p, i, all) => i && p.value < all[i - 1].value), other = this.projects().find(n => !scene.held.some(h => h.project === n));
     return [low && monthIn(this.#said.at(-1) || '') !== month(low) ? `${month(low)}月为什么降了` : '', other && scene.held.length < 2 ? `把${other}也放进来` : '', lead?.project ? `把${lead.project}做成三页汇报` : ''].filter(Boolean).slice(0, 3);
@@ -557,7 +674,9 @@ export class Dialogue {
     if (!last) return {say: [say('还没有更早的对话。从今天起，我会记得停在哪里。')]};
     const locate = ref => ref && this.search?.locate(ref), at = when(last.at, this.clock()), known = new Set(this.projects());
     let scene = null;
-    if (last.report && known.has(last.report.project)) {
+    const work = last.work && this.works?.get(last.work);
+    if (work?.status === 'done') scene = {held: [], work};
+    if (!scene && last.report && known.has(last.report.project)) {
       const held = Object.fromEntries(last.report.projects.filter(n => known.has(n)).map(n => [n, hold(this.peek(n), n)]));
       const pages = last.report.pages.map(p => p.kind === 'media' ? {...p, media: locate(p.media)} : p).filter(p => p.kind === 'media' ? p.media : has(p.kind, held[p.project || last.report.project]));
       if (pages.length) scene = {held: [], report: {title: last.report.title, project: last.report.project, held, pages, at: Math.min(last.report.at, pages.length - 1)}};
@@ -574,7 +693,7 @@ export class Dialogue {
     this.#focus = null;
     this.#said = [];
     const said = last.said.at(-1), changed = scene.report && last.report && last.trend.some(old => (scene.report.held[old.project]?.trend || []).some(p => old.points.find(q => q.date === p.date)?.value !== p.value));
-    const lines = [say(`${at}，你停在${scene.report ? `${scene.report.title}的第 ${scene.report.at + 1} 页` : scene.held.length ? scene.held.map(h => h.project).join('和') : last.media.title}。`),
+    const lines = [say(`${at}，你停在${scene.report ? `${scene.report.title}的第 ${scene.report.at + 1} 页` : scene.work ? `“${scene.work.title.slice(0, 24)}”` : scene.held.length ? scene.held.map(h => h.project).join('和') : last.media.title}。`),
       ...said ? [say(`最后说的是“${said}”。`)] : [], ...changed ? [say('这期间资料有变化，页面已经用上新数字。')] : []];
     const surface = compose(scene, this.search);
     if (last.note) {

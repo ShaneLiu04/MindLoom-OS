@@ -72,6 +72,35 @@ export class Surface {
       return row;
     });
   }
+  // Finished reading. Every sentence carries the lines it rests on; a judgement never looks like a fact.
+  #brief({goal, changes, stale, lines, revised, writing}) {
+    const head = el('p', [goal, ...changes].join('　·　'), 'asked'), list = el('ol', '', 'lines');
+    for (const [i, {text, sure, refs}] of lines.entries()) {
+      const row = el('li'), body = el('div');
+      if (i === 0) row.className = 'lead';
+      body.append(el('span', text), ...sure ? [] : [el('em', '推断')]);
+      const from = el('div', '', 'from');
+      for (const ref of refs) { const chip = this.#item(el('button', `${ref.source.split('/').at(-1)}:${ref.line}`), ref); chip.type = 'button'; from.append(chip); }
+      row.append(body, from);
+      list.append(row);
+    }
+    return [...stale ? [el('p', `${stale.map(n => n.split('/').at(-1)).join('、')} 已经改过，这份结果是按旧内容写的。说「重做」就更新。`, 'stale')] : [], head, list, el('p', writing ? '还在写。每一句都先核对过原文才出现。' : `${lines.filter(l => !l.sure).length ? '标「推断」的是模型的判断，不是原文。' : '每一句都能对上原文。'}${revised ? '说「撤销」回到上一稿。' : ''}`, 'fine')];
+  }
+  #changes({items, stale, waiting}) {
+    const names = {new: '新资料', changed: '改过', gone: '不在了'};
+    return [...items.map(item => {
+      const row = el('div', '', 'moved'), head = el('div', '', 'row');
+      head.append(el('em', names[item.kind]), el('strong', item.name.split('/').at(-1)));
+      row.append(head, ...item.lines.map(line => {
+        const node = this.#item(el('button', '', 'item'), line.refs[0]);
+        node.type = 'button';
+        if (line.before) node.append(el('s', line.before));
+        node.append(el('span', line.text));
+        return node;
+      }));
+      return row;
+    }), ...stale.map(({title, names: from}) => el('p', `“${title}”用到的 ${from.map(n => n.split('/').at(-1)).join('、')} 有变化，说「重做」就更新。`, 'stale')), ...waiting ? [el('p', `还有 ${waiting} 份复核等你看，说「有什么要我看的」。`)] : []];
+  }
   #compare({items: [a, b]}) {
     const delta = Number((b.value - a.value).toFixed(2)), side = item => {
       const node = this.#item(el('button', '', 'side'), item);
@@ -295,7 +324,7 @@ export class Surface {
       node.dataset.id = block.id;
       node.style.setProperty('--span', block.span);
       if (block.title) node.append(el('h2', block.title));
-      node.append(...{trend: b => this.#trend(b), list: b => this.#list(b), compare: b => this.#compare(b), film: b => this.#cinema(b), gallery: b => this.#gallery(b), board: b => this.#board(b), review: b => this.#review(b), report: b => this.#report(b), diff: b => this.#diff(b), check: b => this.#check(b)}[block.type](block));
+      node.append(...{trend: b => this.#trend(b), list: b => this.#list(b), compare: b => this.#compare(b), film: b => this.#cinema(b), gallery: b => this.#gallery(b), board: b => this.#board(b), review: b => this.#review(b), report: b => this.#report(b), diff: b => this.#diff(b), check: b => this.#check(b), brief: b => this.#brief(b), changes: b => this.#changes(b)}[block.type](block));
       return node;
     });
     const film = this.#film;

@@ -17,7 +17,7 @@ for (const dir of [workspaceDir,dataDir]) {
 if (custom && !fs.statSync(workspaceDir).isDirectory()) throw Error('Workspace not found');
 if (!custom && !fs.existsSync(workspaceDir)) {
   fs.mkdirSync(workspaceDir,{recursive:true,mode:0o700});
-  for (const folder of ['canvas-examples','examples','studio-examples','media-examples'])
+  for (const folder of ['canvas-examples','examples','studio-examples','media-examples','reading-examples'])
     fs.cpSync(path.join(appRoot,folder),workspaceDir,{recursive:true,force:false});
 }
 fs.mkdirSync(dataDir,{recursive:true,mode:0o700});

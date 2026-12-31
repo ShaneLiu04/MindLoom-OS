@@ -138,6 +138,7 @@ export class ClosedLoop {
       const href='/canvas.html#'+new URLSearchParams({intent:process.goal});
       return {href,label:'重新核对画布（按当前授权）',process};
     }
+    if (process.kind==='work') return {href:'/talk.html#work='+encodeURIComponent(output.workId||''),label:'打开这份结果',process};
     if (process.kind==='goal'||process.kind==='decision') return {href:'/goals.html',label:'打开持续意图',process};
     if (process.kind==='watch') return {href:'/activity.html',label:'打开主动发现',process};
     if (process.kind==='capability') return {href:'/extensions.html'+(output.extensionId?'#'+new URLSearchParams({id:output.extensionId}):''),label:'打开能力中心',process};

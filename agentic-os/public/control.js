@@ -311,3 +311,33 @@ window.addEventListener('pagehide', invalidate);
 window.addEventListener('pageshow', event => { if (event.persisted) run(); });
 markSection();
 run();
+
+
+// ---- habits, and what has been read while the computer was idle
+async function habits(command) {
+  const headers = {'content-type': 'application/json', 'x-matrix-csrf': document.cookie.split(/;\s*/).find(v => v.startsWith('autos_system_csrf='))?.split('=')[1] || ''};
+  const response = await fetch('/api/habits', command ? {method: 'POST', headers, body: JSON.stringify(command)} : {cache: 'no-store'}), data = await response.json();
+  if (!response.ok) { document.getElementById('reading-note').textContent = data.error; return; }
+  const list = document.getElementById('habit-list'), make = (tag, text) => { const node = document.createElement(tag); node.textContent = text; return node; };
+  list.replaceChildren(...data.habits.map(habit => {
+    const row = make('div', ''), words = make('div', ''), off = make('button', habit.active ? t('Pause', '停用') : t('Use', '启用')), gone = make('button', t('Forget', '忘掉'));
+    row.className = 'row habit';
+    words.className = 'grow';
+    words.append(make('strong', habit.kind === 'style' ? t(`Write like “${habit.text}”`, `照“${habit.text}”的写法`) : habit.text), make('small', `${habit.active ? '' : t('Paused · ', '已停用 · ')}${t(`used ${habit.uses} times`, `用过 ${habit.uses} 次`)}`));
+    off.onclick = () => habits({action: 'switch', id: habit.id, active: !habit.active});
+    gone.onclick = () => habits({action: 'forget', id: habit.id});
+    row.append(words, off, gone);
+    return row;
+  }));
+  if (!data.habits.length) list.append(make('p', t('Nothing yet. Say “always lead with the conclusion”, or type one here.', '还没有。可以直接说「以后都先说结论」，或在这里输入。')));
+  if (!data.reading) return;
+  const {papers, read, shots, seen, now} = data.reading;
+  document.getElementById('reading-state').textContent = data.reader || t('Reading model not installed', '未安装阅读模型');
+  document.getElementById('reading-note').textContent = [data.reader && t(`${read} of ${papers} papers read ahead`, `已提前读过 ${read} / ${papers} 份文字资料`), data.eyes && shots && t(`${seen} of ${shots} pictures described`, `看过 ${seen} / ${shots} 个画面`), now && t(`reading ${now}`, `正在看 ${now}`)].filter(Boolean).join(' · ');
+}
+document.getElementById('habit-form').onsubmit = event => { event.preventDefault(); const field = document.getElementById('habit-text'); if (field.value.trim()) void habits({action: 'rule', text: field.value.trim()}).then(() => { field.value = ''; }); };
+void habits();
+
+const listens = () => { const on = document.getElementById('mind-kind').value === 'minicpm-o5'; document.getElementById('mind-hears').hidden = !on; document.getElementById('mind-sent').hidden = on; };
+document.getElementById('mind-kind').addEventListener('change', listens);
+setTimeout(listens, 800);

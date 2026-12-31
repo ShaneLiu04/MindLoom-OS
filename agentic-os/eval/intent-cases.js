@@ -93,3 +93,65 @@ export const unseen = [
   ['核对一下这个', {...E, selected: true}, has({do: 'check'})],
   ['打开保存的画布', X, has({do: 'board'})],
 ];
+
+// Open work: things to read, judge or write. The first list was seen while the instructions were written.
+const W = {...E, work: '整理评审纪要和测试数据，写成一页给老板'}, D = {...E, work: '写给市场部的邮件（已办完）'};
+export const open = [
+  ['把昨天那个项目的会议纪要、测试数据和相关论文整理到一起', E, has({do: 'do'})],
+  ['根据最近三个月的项目进展，更新年度汇报材料中的技术成果部分', E, has({do: 'do'})],
+  ['把本地报税文件和网上报税信息融合成一页讲解材料', E, has({do: 'do'})],
+  ['分析昨天看过的 Excel 的异常项，并生成结论', E, has({do: 'do'})],
+  ['这份评审纪要主要讲了什么', E, has({do: 'do'})],
+  ['帮我写一封邮件给老板说明延期原因', E, has({do: 'do'})],
+  ['星舟和云帆哪个风险更大', E, has({do: 'do'})],
+  ['帮我规划一个杭州三日游', E, has({do: 'do'})],
+  ['先别管云帆，重点说延期', W, has({do: 'steer'})],
+  ['早上好', E, has({do: 'brief'})],
+];
+// The first run got 12 of 20. Its mistakes led to the checks in settle(), so these are no longer unseen.
+export const openUnseen = [
+  ['帮我把上周两个会的结论归纳一下', E, has({do: 'do'})],
+  ['云帆的预算够不够撑到春节', E, has({do: 'do'})],
+  ['星舟为什么要延期，帮我捋一捋', E, has({do: 'do'})],
+  ['给测试组写个通知，说机器二十九号到', E, has({do: 'do'})],
+  ['看下周报里有没有自相矛盾的地方', E, has({do: 'do'})],
+  ['许知远请假会不会耽误事', E, has({do: 'do'})],
+  ['从这些材料里挑出三件最要紧的', E, has({do: 'do'})],
+  ['客户那边内存不够，咱们能怎么办', E, has({do: 'do'})],
+  ['预算那段不用写了', W, has({do: 'steer'})],
+  ['语气别那么硬', D, has({do: 'steer'})],
+  ['把星舟也算进去', W, has({do: 'steer'})],
+  ['算了，这个先不做了', W, has({do: 'halt'})],
+  ['昨晚到现在有什么更新吗', E, has({do: 'brief'})],
+  ['以后给老板写东西都控制在五句以内', E, has({do: 'habit', text: /五句/})],
+  ['学学我那份年终总结是怎么写的', E, has({do: 'learn', source: /年终总结/})],
+  ['合同扫描件存在哪个文件夹', E, has({do: 'search', query: /合同/})],
+  // Still ordinary commands while something is being worked on.
+  ['九月为啥掉了', {...X, work: W.work}, has({do: 'explain', month: 9})],
+  ['打开计算器', W, has({do: 'launch', app: /计算器/})],
+  ['找一下雪山那张照片', W, has({do: 'find', by: '画面', query: /雪山/})],
+  ['星舟怎么样了', W, has({do: 'show', project: '星舟'})],
+];
+// Written after settle() and never used to change anything.
+export const fresh = [
+  ['把这周的会议内容提炼成几句话', E, has({do: 'do'})],
+  ['云帆第三个园区会不会拖后腿', E, has({do: 'do'})],
+  ['给客户回个信，解释为什么晚交', E, has({do: 'do'})],
+  ['两个项目哪个该先投人', E, has({do: 'do'})],
+  ['评审会上谁负责什么，列一下', E, has({do: 'do'})],
+  ['有哪些事情月底前必须定下来', E, has({do: 'do'})],
+  ['帮我拟个请假条', E, has({do: 'do'})],
+  ['测试数据里有没有不正常的地方', E, has({do: 'do'})],
+  ['客户那段删掉', W, has({do: 'steer'})],
+  ['多写点测试机器的事', W, has({do: 'steer'})],
+  ['开头直接说结论', D, has({do: 'steer'})],
+  ['停下吧，不用写了', W, has({do: 'halt'})],
+  ['今天有什么新变化没', E, has({do: 'brief'})],
+  ['记住，我写邮件不喜欢用感叹号', E, has({do: 'habit', text: /感叹号/})],
+  ['照我去年述职的风格学一学', E, has({do: 'learn', source: /述职/})],
+  ['发票照片在哪', E, ops => ['search', 'find'].includes(ops[0].do)],
+  ['星舟最高是几月', {...X, work: W.work}, has({do: 'peak', which: '最高'})],
+  ['云帆做个两页的汇报', W, has({do: 'report', project: '云帆', count: 2})],
+  ['帮我记一下，周五交周报', W, has({do: 'note', text: /周报/})],
+  ['低于九十提醒我', {...X, work: W.work}, has({do: 'watch', when: '低于', limit: 90})],
+];
